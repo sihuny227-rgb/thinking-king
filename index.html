@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>사고력 왕</title>
-<meta name="claude:search" content="아이용 사고력 게임 모음이에요. 칠교 퍼즐, 펜토미노 모양 채우기, 미로 찾기를 풀면 점수가 쌓이고, 점수로 스티커를 모아 스티커 5장이면 선물 상자를 열어요. 모눈종이 배경에 노란 학습지 틀과 참 잘했어요 도장이 있는 밝은 화면이에요. 탱그램, 펜토미노, 미로 게임, 스티커 보상판.">
+<meta name="claude:search" content="아이용 사고력 게임 모음이에요. 아이 두 명이 시작할 때 자기 이름을 골라 점수, 스티커, 선물을 따로 모아요. 칠교 퍼즐 29가지 그림, 펜토미노 모양 채우기와 그림 모양, 열쇠를 찾는 미로 찾기를 풀면 점수가 쌓이고, 스티커 5장이면 선물 상자를 열어요. 모눈종이 배경에 노란 학습지 틀과 참 잘했어요 도장이 있는 밝은 화면이에요. 탱그램, 펜토미노, 미로 게임, 스티커 보상판.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -172,6 +172,26 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; margin: 0; text
 
 .bottom-links { display: flex; gap: 12px; flex-wrap: wrap; }
 
+/* ---------- who is playing (each child has their own points and stickers) ---------- */
+.who { min-height: 72vh; display: grid; align-content: center; justify-items: center; gap: 26px; text-align: center; }
+.who h1 { font-size: clamp(2.1rem, 6vw, 2.9rem); line-height: 1.1; }
+.who p { margin: 0; color: var(--ink-soft); }
+.who-cards { display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; }
+.who-card {
+  width: min(250px, 78vw); display: grid; justify-items: center; gap: 8px; padding: 22px 16px 18px;
+  background: var(--card); border: 3px solid var(--ink); border-radius: 24px; box-shadow: 6px 6px 0 var(--ink);
+  transition: transform .08s, box-shadow .08s;
+}
+.who-card:active { transform: translate(4px, 4px); box-shadow: 2px 2px 0 var(--ink); }
+.who-card .face {
+  width: 112px; height: 112px; border-radius: 50%; display: grid; place-items: center;
+  font-family: var(--emoji); font-size: 64px; line-height: 1; background: var(--kid, #eef3fb); border: 3px solid var(--ink);
+}
+.who-card b { font-family: var(--font-display); font-weight: 400; font-size: 2.1rem; line-height: 1.1; }
+.who-card span { color: var(--ink-soft); font-size: .95rem; font-variant-numeric: tabular-nums; }
+.kid-btn { background: var(--kid, #fff); }
+.kid-btn small { font-family: var(--font-body); font-size: .8rem; color: var(--ink-soft); }
+
 /* ---------- game screen ---------- */
 .game-screen {
   position: fixed; inset: 0; z-index: 5;
@@ -333,8 +353,19 @@ input.name-in { flex: 1; min-width: 10rem; }
 </style>
 
 <div id="app">
+  <!-- ================= WHO IS PLAYING ================= -->
+  <main id="screen-who" class="wrap" hidden>
+    <div class="who">
+      <div>
+        <h1>누가 할까요?</h1>
+        <p>내 이름을 눌러요. 점수와 스티커는 따로따로 모여요</p>
+      </div>
+      <div class="who-cards" id="who-cards"></div>
+    </div>
+  </main>
+
   <!-- ================= HOME ================= -->
-  <main id="screen-home" class="wrap">
+  <main id="screen-home" class="wrap" hidden>
     <header class="top">
       <div class="logo">
         <svg viewBox="0 0 54 44" aria-hidden="true">
@@ -345,6 +376,7 @@ input.name-in { flex: 1; min-width: 10rem; }
         </svg>
         <div><h1>사고력 왕</h1><small>문제를 풀고 스티커를 모아 선물을 열어요</small></div>
       </div>
+      <button class="btn small kid-btn" id="btn-who" aria-label="다른 사람으로 바꾸기"><span class="ico" id="who-emoji"></span><span id="who-name"></span><small>바꾸기</small></button>
       <span class="chip" title="지금까지 모은 점수"><span class="ico">⭐</span><span id="total-points">0</span>점</span>
       <button class="btn small" id="btn-sound" aria-pressed="true"><span class="ico">🔊</span><span>소리</span></button>
       <button class="btn small" id="btn-parent"><span class="ico">🔒</span>부모님</button>
@@ -352,7 +384,7 @@ input.name-in { flex: 1; min-width: 10rem; }
 
     <section class="board-card" aria-labelledby="board-title">
       <div class="board-head">
-        <h2 id="board-title">내 스티커 판</h2>
+        <h2 id="board-title">스티커 판</h2>
         <p>스티커 5장을 모으면 선물 상자가 열려요</p>
       </div>
       <div class="board-row">
@@ -409,7 +441,7 @@ input.name-in { flex: 1; min-width: 10rem; }
   <!-- ================= ALBUM ================= -->
   <main id="screen-album" class="wrap" hidden>
     <div class="page-head">
-      <h2>스티커 앨범</h2>
+      <h2 id="album-title">스티커 앨범</h2>
       <button class="btn small" data-home><span class="ico">🏠</span>홈으로</button>
     </div>
     <section class="panel">
@@ -429,6 +461,11 @@ input.name-in { flex: 1; min-width: 10rem; }
       <h2>부모님 설정</h2>
       <button class="btn small" data-home><span class="ico">🏠</span>홈으로</button>
     </div>
+    <section class="panel">
+      <h3>아이</h3>
+      <p>두 아이가 점수, 스티커, 선물을 따로따로 모아요. 이름과 그림 문자를 바꿀 수 있어요.</p>
+      <div class="list" id="kid-list"></div>
+    </section>
     <section class="panel">
       <h3>규칙</h3>
       <div class="form-row">
@@ -464,10 +501,8 @@ input.name-in { flex: 1; min-width: 10rem; }
     </section>
     <section class="panel danger-zone">
       <h3>처음부터 다시</h3>
-      <p>점수, 스티커, 앨범, 선물 기록을 모두 지워요. 선물 목록과 규칙은 그대로 남아요.</p>
-      <div class="form-row" id="reset-row">
-        <button class="btn small red" id="btn-reset">진행 상황 지우기</button>
-      </div>
+      <p>고른 아이의 점수, 스티커, 앨범, 선물 기록을 지워요. 다른 아이의 기록, 선물 목록, 규칙은 그대로 남아요.</p>
+      <div class="form-row" id="reset-row"></div>
     </section>
   </main>
 </div>
@@ -778,21 +813,47 @@ const DEFAULT_GIFTS = [
   ['g19', '👝', '새 필통', 3], ['g20', '🧱', '미니 블록 세트', 3], ['g21', '🖍️', '24색 색연필', 3], ['g22', '🚗', '미니카', 3],
 ].map(([id, emoji, name, tier]) => ({ id, emoji, name, tier, on: true }));
 
+// Each child keeps their own points, stickers, album, gifts and "same game" streak.
+// Settings and the gift list are shared. Names and emoji can be changed on the parent page.
+const KID_DEFAULTS = [
+  { id: 'k1', name: '지온', emoji: '🦁', color: '#cfe6ff' },
+  { id: 'k2', name: '하온', emoji: '🐰', color: '#ffd9e6' },
+];
+function blankProgress() {
+  return { points: 0, gauge: 0, board: [], album: {}, gifts: [], lastGame: null, streak: 0, plays: {}, lastLevel: {} };
+}
+const PROGRESS_KEYS = Object.keys(blankProgress());
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+function fixKid(k, d) {
+  const out = { ...d, ...blankProgress(), ...k, id: d.id, color: d.color };
+  if (!Array.isArray(out.board)) out.board = [];
+  if (!Array.isArray(out.gifts)) out.gifts = [];
+  ['album', 'plays', 'lastLevel'].forEach(key => { if (!isObj(out[key])) out[key] = {}; });
+  out.points = +out.points || 0; out.gauge = +out.gauge || 0; out.streak = +out.streak || 0;
+  out.name = String(out.name || d.name).slice(0, 12);
+  out.emoji = String(out.emoji || d.emoji).slice(0, 4);
+  return out;
+}
 function defaultState() {
   return {
-    v: 1, points: 0, gauge: 0, board: [], album: {}, gifts: [],
-    lastGame: null, streak: 0, plays: {}, lastLevel: {},
+    v: 2, kids: KID_DEFAULTS.map(d => fixKid({}, d)),
     settings: { perSticker: 50, maxStreak: 2, sound: true },
     giftList: DEFAULT_GIFTS.map(g => ({ ...g })), updatedAt: 0,
   };
 }
 function migrate(s) {
   const d = defaultState();
-  if (!s || typeof s !== 'object') return d;
-  const out = { ...d, ...s, settings: { ...d.settings, ...(s.settings || {}) } };
-  if (!Array.isArray(out.giftList) || !out.giftList.length) out.giftList = d.giftList;
-  if (!Array.isArray(out.board)) out.board = [];
-  if (!Array.isArray(out.gifts)) out.gifts = [];
+  if (!isObj(s)) return d;
+  const out = { ...d, settings: { ...d.settings, ...(isObj(s.settings) ? s.settings : {}) }, updatedAt: +s.updatedAt || 0 };
+  if (Array.isArray(s.giftList) && s.giftList.length) out.giftList = s.giftList;
+  if (Array.isArray(s.kids) && s.kids.length) {
+    out.kids = KID_DEFAULTS.map((kd, i) => fixKid(s.kids.find(k => k && k.id === kd.id) || s.kids[i] || {}, kd));
+  } else {
+    // Saved before there were two players: the old progress becomes the first child's.
+    const old = {};
+    PROGRESS_KEYS.forEach(key => { if (s[key] !== undefined) old[key] = s[key]; });
+    out.kids = KID_DEFAULTS.map((kd, i) => fixKid(i === 0 ? old : {}, kd));
+  }
   return out;
 }
 function loadLocal() {
@@ -1192,6 +1253,19 @@ const FIGURES = [
   { id: 'turtle', name: '거북이', unit: TAN_U, pieces: [['L', 7, 0, 0, 0], ['L', 1, 0, 2, 0], ['S', 3, 0, 0, 2], ['S', 5, 0, 3, 2], ['Q', 1, 0, 4, 2], ['P', 3, 0, 1, 2], ['M', 7, 0, -1, 1]] },
   // Mixed: the roof triangle lies flat while the walls and chimney stand upright.
   { id: 'house2', name: '처마 있는 집', unit: 1, pieces: [['L', 4, 0, 0, 0], ['P', 1, 0, 3 - TAN_U / 2, 1 - TAN_U * 1.5], ['L', 1, 0, 2 - TAN_U, 2], ['Q', 1, 0, 2, 2], ['S', 5, 0, 2 - TAN_U, 2], ['S', 5, 0, 2, 2 + TAN_U], ['M', 6, 0, 2 + TAN_U, 2 * TAN_U]] },
+  // Drawn on graph paper and tiled by a small solver (each picture checked to use all seven pieces once).
+  { id: 'robot', name: '로봇', unit: TAN_U, pieces: [['Q', 1, 0, 1, 0], ['L', 3, 0, 0, 1], ['L', 7, 0, 0, 1], ['S', 5, 0, 2, 1], ['P', 1, 0, 2, 1], ['M', 3, 0, 2, 2], ['S', 5, 0, 0, 3]] },
+  { id: 'tree', name: '나무', unit: TAN_U, pieces: [['L', 7, 0, 0, 0], ['L', 1, 0, 2, 0], ['P', 3, 0, 0, 2], ['M', 7, 0, 1, 2], ['Q', 1, 0, 2, 2], ['S', 1, 0, 3, 2], ['S', 3, 0, 2, 3]] },
+  { id: 'crown', name: '왕관', unit: TAN_U, pieces: [['L', 1, 0, 0, 0], ['M', 1, 0, 1, 0], ['P', 3, 1, 3, 0], ['L', 5, 0, 1, 1], ['S', 7, 0, 3, 1], ['Q', 1, 0, 1, 2], ['S', 1, 0, 2, 2]] },
+  { id: 'heart', name: '하트', unit: 1, pieces: [['L', 2, 0, 0, 0], ['L', 6, 0, 2, 0], ['Q', 0, 0, 3, 0], ['P', 2, 0, 4, 1], ['S', 6, 0, 5, 1], ['M', 4, 0, 2, 2], ['S', 0, 0, 2, 4]] },
+  { id: 'tshirt', name: '티셔츠', unit: TAN_U, pieces: [['P', 3, 1, 0, 0], ['S', 1, 0, 1, 0], ['M', 1, 0, 2, 0], ['S', 7, 0, 0, 1], ['L', 3, 0, 1, 1], ['L', 7, 0, 1, 1], ['Q', 1, 0, 3, 1]] },
+  { id: 'mushroom', name: '버섯', unit: TAN_U, pieces: [['P', 3, 0, 0, 0], ['S', 7, 0, 1, 0], ['Q', 1, 0, 2, 0], ['M', 3, 0, 3, 0], ['S', 5, 0, 0, 1], ['L', 3, 0, 1, 1], ['L', 7, 0, 1, 1]] },
+  { id: 'butterfly', name: '나비', unit: TAN_U, pieces: [['L', 1, 0, 0, 0], ['P', 3, 1, 3, 0], ['M', 7, 0, 2, 1], ['S', 7, 0, 3, 1], ['L', 3, 0, 0, 2], ['Q', 1, 0, 3, 2], ['S', 5, 0, 3, 3]] },
+  { id: 'hourglass', name: '모래시계', unit: TAN_U, pieces: [['L', 5, 0, 0, 0], ['L', 3, 0, 2, 0], ['M', 1, 0, 1, 2], ['P', 3, 0, 0, 3], ['S', 7, 0, 1, 3], ['Q', 1, 0, 2, 3], ['S', 1, 0, 3, 3]] },
+  { id: 'airplane', name: '비행기', unit: TAN_U, pieces: [['Q', 1, 0, 2, 0], ['P', 3, 0, 0, 1], ['S', 7, 0, 1, 1], ['L', 3, 0, 2, 1], ['M', 1, 0, 3, 1], ['L', 7, 0, 1, 2], ['S', 1, 0, 3, 3]] },
+  { id: 'catface', name: '고양이 얼굴', unit: TAN_U, pieces: [['L', 1, 0, 0, 0], ['L', 7, 0, 2, 0], ['M', 5, 0, 1, 1], ['P', 1, 1, 0, 2], ['S', 5, 0, 1, 2], ['Q', 1, 0, 2, 2], ['S', 3, 0, 3, 2]] },
+  { id: 'stairs', name: '계단', unit: TAN_U, pieces: [['Q', 1, 0, 0, 0], ['L', 3, 0, 0, 1], ['L', 7, 0, 0, 1], ['S', 3, 0, 2, 2], ['M', 7, 0, 2, 2], ['P', 1, 1, 1, 3], ['S', 1, 0, 1, 3]] },
+  { id: 'owl', name: '부엉이', unit: TAN_U, pieces: [['P', 3, 1, 0, 0], ['S', 1, 0, 3, 0], ['M', 7, 0, 0, 1], ['L', 3, 0, 1, 1], ['L', 7, 0, 1, 1], ['Q', 1, 0, 3, 1], ['S', 3, 0, 3, 2]] },
 ].map(f => {
   const polys = f.polys || f.pieces.map(([t, r, fl, x, y]) => Core.movePts(Core.tanShape(t, r, fl).pts, x * f.unit, y * f.unit));
   const all = polys.flat(), mx = Math.min(...all.map(p => p[0])), my = Math.min(...all.map(p => p[1]));
@@ -1243,6 +1317,27 @@ registerGame({
 // =====================================================================
 //  Game 2: 모양 채우기 (pentomino fill, like the workbook pages)
 // =====================================================================
+// Picture shapes ('#' = cell). 15 cells = 3 pieces (보통), 20 cells = 4 pieces (어려움). Each checked to be fillable.
+const PENTO_PICS = [
+  ['집', ['..#..', '.###.', '#####', '.###.', '.###.']],
+  ['로켓', ['.#.', '###', '###', '###', '###', '#.#']],
+  ['계단', ['#....', '##...', '###..', '####.', '#####']],
+  ['나무', ['..#..', '.###.', '#####', '.###.', '..#..', '..#..', '..#..']],
+  ['오리', ['.##..', '###..', '.####', '.####', '..##.']],
+  ['돛단배', ['..#...', '..##..', '..###.', '######', '.###..']],
+  ['하트', ['.##.##.', '#######', '.#####.', '..###..', '...#...']],
+  ['큰 집', ['..##..', '.####.', '######', '.####.', '.####.']],
+  ['로봇', ['..##..', '######', '.####.', '.####.', '.#..#.', '.#..#.']],
+  ['고양이', ['#...#', '##.##', '#####', '#####', '##.##']],
+  ['강아지', ['##.....', '###...#', '.######', '.######', '.#...#.']],
+  ['버섯', ['.####.', '######', '######', '..##..', '..##..']],
+  ['자동차', ['.####..', '#######', '#######', '.#...#.']],
+  ['거북이', ['.###..', '#####.', '######', '.####.', '.#..#.']],
+].map(([name, rows]) => {
+  const cells = [];
+  rows.forEach((r, y) => [...r].forEach((c, x) => { if (c === '#') cells.push([x, y, 0]); }));
+  return { name, cells, size: cells.length, w: Math.max(...rows.map(r => r.length)), h: rows.length };
+});
 registerGame({
   id: 'pento', name: '모양 채우기', color: '#e3f1ff',
   desc: '펜토미노 조각으로 빈 모양을 빈틈없이 채워요.',
@@ -1256,8 +1351,15 @@ registerGame({
   },
   start({ stage, tools, level, api }) {
     const rnd = Core.rngFrom(Date.now() ^ rint(1e9));
-    let pz = null;
-    if (level === 0) pz = Core.genFreeShape(2, rnd, 5);
+    let pz = null, pic = null;
+    // 보통 and 어려움 sometimes use a picture; the pieces that fill it are picked fresh each time.
+    if (level > 0 && rnd() < .45) {
+      pic = pickDifferent(PENTO_PICS.filter(p => p.size === (level === 1 ? 15 : 20)), 'pento-pic');
+      const sol = Core.solveTiling('pento', pic.cells, Object.keys(Core.PENTO), { rnd, maxNodes: 60000 });
+      if (sol) pz = { cells: pic.cells, solution: sol, w: pic.w, h: pic.h }; else pic = null;
+    }
+    if (pz) { /* picture */ }
+    else if (level === 0) pz = Core.genFreeShape(2, rnd, 5);
     else if (level === 1) pz = rnd() < .5 ? Core.genFreeShape(3, rnd, 6) : Core.genRect(5, 3, rnd);
     else pz = rnd() < .5 ? Core.genRect(5, 4, rnd) : Core.genRect(5, 5, rnd);
     if (!pz) pz = Core.genRect(5, 3, rnd);
@@ -1273,7 +1375,8 @@ registerGame({
       if (level === 2) flip = Math.floor(rnd() * 2);
       return { type: s.type, color: Core.PENTO_COLORS[s.type], rot, flip };
     });
-    api.say(level === 2 ? '색칠된 칸에 같은 색 조각이 오도록 채워요' : `조각 ${pieces.length}개로 빈 모양을 꽉 채워요. 톡 누르면 돌아가요`);
+    const what = pic ? `「${pic.name}」 모양` : '빈 모양';
+    api.say(level === 2 ? `${pic ? what + '! ' : ''}색칠된 칸에 같은 색 조각이 오도록 채워요` : `조각 ${pieces.length}개로 ${what}을 꽉 채워요. 톡 누르면 돌아가요`);
     const cellSet = new Set(pz.cells.map(c => Core.key(c[0], c[1])));
     return PlacePuzzle(stage, tools, {
       kind: 'pento', target: pz.cells, boardW: pz.w, boardH: pz.h, pieces, solution: pz.solution, hintCells, api,
@@ -1300,10 +1403,18 @@ registerGame({
 // =====================================================================
 //  Game 3: 미로 찾기 (maze)
 // =====================================================================
+// Who walks the maze and what they look for. A random pair each time.
+const MAZE_THEMES = [
+  ['🐰', '토끼', '🥕', '당근'], ['🐶', '강아지', '🦴', '뼈다귀'], ['🐭', '생쥐', '🧀', '치즈'], ['🐝', '꿀벌', '🌻', '해바라기'],
+  ['🐵', '원숭이', '🍌', '바나나'], ['🐧', '펭귄', '🐟', '물고기'], ['🐻', '곰', '🍯', '꿀단지'], ['🐿️', '다람쥐', '🌰', '도토리'],
+];
+// Korean object particle: 을 after a final consonant, 를 otherwise.
+const objJosa = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 ? '을' : '를'; };
+
 registerGame({
   id: 'maze', name: '미로 찾기', color: '#e2f7ea',
-  desc: '토끼가 당근까지 갈 수 있게 길을 찾아요. 별을 모으면 보너스!',
-  levels: [{ name: '쉬움', points: 10, note: '6×6' }, { name: '보통', points: 20, note: '9×9' }, { name: '어려움', points: 30, note: '12×12' }],
+  desc: '동물 친구가 먹이까지 갈 수 있게 길을 찾아요. 별을 모으면 보너스, 열쇠가 있으면 먼저 찾아요!',
+  levels: [{ name: '쉬움', points: 10, note: '6×6' }, { name: '보통', points: 20, note: '9×9 · 열쇠 가끔' }, { name: '어려움', points: 30, note: '12×12 · 열쇠' }],
   icon() {
     return `<svg viewBox="0 0 120 100" aria-hidden="true"><rect x="6" y="6" width="108" height="88" rx="6" fill="#fff" stroke="#22304d" stroke-width="4"/>
       <path d="M6 30H50M70 6V50H96M30 30V72M50 72H96V94M96 50V30M30 72H6" stroke="#22304d" stroke-width="4" stroke-linecap="round" fill="none"/>
@@ -1315,11 +1426,41 @@ registerGame({
     const rnd = Core.rngFrom(Date.now() ^ rint(1e9));
     const open = Core.genMaze(w, h, rnd);
     const goal = [w - 1, h - 1];
+    const [ME, meName, GOAL, goalName] = pickDifferent(MAZE_THEMES, 'maze');
+    // A key off the main path: the goal stays locked until it is picked up.
+    let key = null, hasKey = false;
+    if (level === 2 || (level === 1 && rnd() < .5)) {
+      const dist = from => {
+        const d = new Int32Array(w * h).fill(-1), q = [from[1] * w + from[0]];
+        d[q[0]] = 0;
+        for (let qi = 0; qi < q.length; qi++) {
+          const i = q[qi], x = i % w, y = (i / w) | 0;
+          for (const [dx, dy, b] of [[0, -1, 1], [1, 0, 2], [0, 1, 4], [-1, 0, 8]]) {
+            const j = (y + dy) * w + x + dx;
+            if ((open[i] & b) && d[j] < 0) { d[j] = d[i] + 1; q.push(j); }
+          }
+        }
+        return d;
+      };
+      // detour = extra steps a cell costs over the straight way; the key goes on a long detour
+      const dS = dist([0, 0]), dG = dist(goal), main = dS[goal[1] * w + goal[0]];
+      const cands = [];
+      for (let i = 0; i < w * h; i++) { const detour = dS[i] + dG[i] - main; if (detour > 0) cands.push([detour, i]); }
+      cands.sort((a, b) => b[0] - a[0]);
+      const top = cands.slice(0, Math.max(1, Math.ceil(cands.length * .3)));
+      const i = top[Math.floor(rnd() * top.length)][1];
+      key = [i % w, (i / w) | 0];
+    }
     const stars = new Set();
-    while (stars.size < 3) { const x = Math.floor(rnd() * w), y = Math.floor(rnd() * h); if ((x || y) && !(x === goal[0] && y === goal[1])) stars.add(x + ',' + y); }
+    while (stars.size < 3) {
+      const x = Math.floor(rnd() * w), y = Math.floor(rnd() * h);
+      if ((x || y) && !(x === goal[0] && y === goal[1]) && !(key && x === key[0] && y === key[1])) stars.add(x + ',' + y);
+    }
     let pos = [0, 0], trail = [[0, 0]], got = 0, done = false, hintTimer = 0;
     tools.innerHTML = '';
-    api.say('토끼를 끌거나 화살표를 눌러 당근까지 가요. 별 하나에 +2점!');
+    api.say(key
+      ? `먼저 열쇠 🔑를 찾고, 그다음 ${goalName}까지 가요. 별 하나에 +2점!`
+      : `${meName}${objJosa(meName)} 끌거나 화살표를 눌러 ${goalName}까지 가요. 별 하나에 +2점!`);
 
     const wrap = document.createElement('div'); wrap.className = 'maze-wrap';
     const svg = svgEl('svg', { viewBox: `-0.4 -0.4 ${w + .8} ${h + .8}`, role: 'application', 'aria-label': '미로' });
@@ -1341,8 +1482,10 @@ registerGame({
       <path class="trail" d="" stroke="#ff8f80" stroke-width=".22" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity=".8"/>
       <path d="${walls}" stroke="#22304d" stroke-width=".12" stroke-linecap="round" fill="none"/>
       <g class="stars"></g>
-      <text x="${goal[0] + .5}" y="${goal[1] + .78}" font-size=".72" text-anchor="middle" style="font-family:var(--emoji)">🥕</text>
-      <text class="me" x=".5" y=".8" font-size=".78" text-anchor="middle" style="font-family:var(--emoji); transition: x .1s, y .1s">🐰</text>`;
+      <text x="${goal[0] + .5}" y="${goal[1] + .78}" font-size=".72" text-anchor="middle" style="font-family:var(--emoji)">${GOAL}</text>
+      ${key ? `<text class="lock" x="${goal[0] + .8}" y="${goal[1] + .42}" font-size=".42" text-anchor="middle" style="font-family:var(--emoji)">🔒</text>
+      <text class="key" x="${key[0] + .5}" y="${key[1] + .74}" font-size=".62" text-anchor="middle" style="font-family:var(--emoji)">🔑</text>` : ''}
+      <text class="me" x=".5" y=".8" font-size=".78" text-anchor="middle" style="font-family:var(--emoji); transition: x .1s, y .1s">${ME}</text>`;
     const gStars = svg.querySelector('.stars'), me = svg.querySelector('.me'), trailEl = svg.querySelector('.trail'), hintEl = svg.querySelector('.hintpath');
     function drawStars() {
       gStars.innerHTML = [...stars].map(s => { const [x, y] = s.split(',').map(Number); return `<text x="${x + .5}" y="${y + .74}" font-size=".6" text-anchor="middle" style="font-family:var(--emoji)">⭐</text>`; }).join('');
@@ -1362,9 +1505,16 @@ registerGame({
       if (prev && prev[0] === pos[0] && prev[1] === pos[1]) trail.pop(); else trail.push(pos.slice());
       const k = pos[0] + ',' + pos[1];
       if (stars.has(k)) { stars.delete(k); got++; drawStars(); api.sound('star'); api.say(`별 ${got}개! 계속 가요`); }
+      else if (key && !hasKey && pos[0] === key[0] && pos[1] === key[1]) {
+        hasKey = true; svg.querySelector('.key').remove(); svg.querySelector('.lock').remove();
+        api.sound('star'); api.say(`열쇠를 찾았어요! 이제 ${goalName}까지 가요`);
+      }
       else api.sound('step');
       drawMe();
-      if (pos[0] === goal[0] && pos[1] === goal[1]) { done = true; setTimeout(() => api.win({ bonus: got * 2, bonusLabel: `별 ${got}개 +${got * 2}점` }), 250); }
+      if (pos[0] === goal[0] && pos[1] === goal[1]) {
+        if (key && !hasKey) { api.sound('bad'); api.say('문이 잠겨 있어요 🔒 열쇠를 먼저 찾아요', true); return true; }
+        done = true; setTimeout(() => api.win({ bonus: got * 2, bonusLabel: `별 ${got}개 +${got * 2}점` }), 250);
+      }
       return true;
     }
     function bump() { api.sound('bad'); }
@@ -1397,11 +1547,11 @@ registerGame({
     return {
       restart() {
         pos = [0, 0]; trail = [[0, 0]]; done = false;
-        drawMe(); api.say('처음 자리로 돌아왔어요. 모은 별은 그대로예요');
+        drawMe(); api.say(hasKey ? '처음 자리로 돌아왔어요. 모은 별과 열쇠는 그대로예요' : '처음 자리로 돌아왔어요. 모은 별은 그대로예요');
       },
       hint() {
         if (done) return false;
-        const path = Core.mazePath(open, w, h, pos, goal);
+        const path = Core.mazePath(open, w, h, pos, key && !hasKey ? key : goal);
         hintEl.setAttribute('d', path.map(([x, y], i) => (i ? 'L' : 'M') + (x + .5) + ' ' + (y + .5)).join(''));
         clearTimeout(hintTimer);
         hintTimer = setTimeout(() => hintEl.setAttribute('d', ''), 2500);
@@ -1419,12 +1569,14 @@ registerGame({
 // =====================================================================
 //  App: screens, scoring, stickers, gifts
 // =====================================================================
-const App = { screen: 'home', game: null, level: 0, inst: null, hints: 0 };
+const App = { screen: 'who', kid: null, game: null, level: 0, inst: null, hints: 0 };
 const MAX_HINTS = 3;
 
-function isResting(id) { return state.lastGame === id && state.streak >= state.settings.maxStreak; }
+// The child playing now. Asked on every start, so it is not saved.
+function me() { return state.kids.find(k => k.id === App.kid) || state.kids[0]; }
+function isResting(id) { const k = me(); return k.lastGame === id && k.streak >= state.settings.maxStreak; }
 function show(screen) {
-  ['home', 'game', 'album', 'parent'].forEach(s => { $('#screen-' + s).hidden = s !== screen; });
+  ['who', 'home', 'game', 'album', 'parent'].forEach(s => { $('#screen-' + s).hidden = s !== screen; });
   App.screen = screen;
   document.documentElement.style.overflow = screen === 'game' ? 'hidden' : '';
   if (screen !== 'game') window.scrollTo(0, 0);
@@ -1438,40 +1590,50 @@ function stickerHTML(s, extra = '') {
   const r = ((s.codePointAt(0) * 7) % 17) - 8;
   return `<span class="sticker ${extra}" style="--r:${r}deg" aria-label="스티커">${s}</span>`;
 }
+function renderWho() {
+  $('#who-cards').innerHTML = state.kids.map(k => `<button class="who-card" data-kid="${k.id}" style="--kid:${k.color}">
+      <span class="face" aria-hidden="true">${esc(k.emoji)}</span><b>${esc(k.name)}</b>
+      <span>⭐ ${k.points}점 · 스티커 판 ${Math.min(5, k.board.length)} / 5장</span></button>`).join('');
+}
 function renderHome() {
-  $('#total-points').textContent = state.points;
+  const k = me();
+  $('#btn-who').style.setProperty('--kid', k.color);
+  $('#who-emoji').textContent = k.emoji; $('#who-name').textContent = k.name;
+  $('#board-title').textContent = `${k.name}의 스티커 판`;
+  $('#total-points').textContent = k.points;
   const per = state.settings.perSticker;
-  const shown = state.board.slice(0, 5);
+  const shown = k.board.slice(0, 5);
   $('#slots').innerHTML = [0, 1, 2, 3, 4].map(i => shown[i] ? stickerHTML(shown[i]) : `<span class="slot">${i + 1}</span>`).join('')
-    + (state.board.length > 5 ? `<span class="more">+${state.board.length - 5}장 대기</span>` : '');
-  const ready = state.board.length >= 5;
+    + (k.board.length > 5 ? `<span class="more">+${k.board.length - 5}장 대기</span>` : '');
+  const ready = k.board.length >= 5;
   $('#giftbox').classList.toggle('ready', ready);
   $('#gift-title').textContent = ready ? '선물 상자 열기!' : '선물 상자';
-  $('#gift-sub').textContent = ready ? '눌러서 열어 보세요' : `스티커 ${5 - Math.min(5, state.board.length)}장 더 모으면 열려요`;
-  $('#gauge-fill').style.width = Math.min(100, state.gauge / per * 100) + '%';
-  $('#gauge-bar').setAttribute('aria-valuenow', state.gauge); $('#gauge-bar').setAttribute('aria-valuemax', per);
-  $('#gauge-text').innerHTML = `다음 스티커까지 <b>${per - state.gauge}점</b> 남았어요 · 지금 ${state.gauge} / ${per}점`;
+  $('#gift-sub').textContent = ready ? '눌러서 열어 보세요' : `스티커 ${5 - Math.min(5, k.board.length)}장 더 모으면 열려요`;
+  $('#gauge-fill').style.width = Math.min(100, k.gauge / per * 100) + '%';
+  $('#gauge-bar').setAttribute('aria-valuenow', k.gauge); $('#gauge-bar').setAttribute('aria-valuemax', per);
+  $('#gauge-text').innerHTML = `다음 스티커까지 <b>${per - k.gauge}점</b> 남았어요 · 지금 ${k.gauge} / ${per}점`;
   $('#rule-text').textContent = `같은 게임은 연속 ${state.settings.maxStreak}번까지!`;
   const sb = $('#btn-sound');
   sb.setAttribute('aria-pressed', String(state.settings.sound));
   sb.querySelector('.ico').textContent = state.settings.sound ? '🔊' : '🔇';
   $('#games').innerHTML = GAMES.map(g => {
     const rest = isResting(g.id);
-    const streakTxt = state.lastGame === g.id && !rest ? `방금 ${state.streak}번 연속으로 했어요 · <b>${state.settings.maxStreak - state.streak}번 더</b> 할 수 있어요` : '';
+    const streakTxt = k.lastGame === g.id && !rest ? `방금 ${k.streak}번 연속으로 했어요 · <b>${state.settings.maxStreak - k.streak}번 더</b> 할 수 있어요` : '';
     return `<article class="gcard ${rest ? 'resting' : ''}">
       ${rest ? '<span class="zzz">💤 쉬는 중</span>' : ''}
       <div class="art" style="background:${g.color}">${g.icon()}</div>
       <div class="body">
         <h3>${esc(g.name)}</h3>
         <p>${esc(g.desc)}</p>
-        <div class="meta">${g.levels.map(l => `<span class="tag">${l.name} ${l.points}점</span>`).join('')}<span class="tag">${state.plays[g.id] || 0}번 성공</span></div>
+        <div class="meta">${g.levels.map(l => `<span class="tag">${l.name} ${l.points}점</span>`).join('')}<span class="tag">${k.plays[g.id] || 0}번 성공</span></div>
         <div class="streak">${rest ? '다른 게임을 한 번 하면 다시 깨어나요!' : streakTxt}</div>
         <button class="btn ${rest ? '' : 'go'} play" data-play="${g.id}">${rest ? '<span class="ico">💤</span>쉬는 중' : '<span class="ico">▶️</span>시작하기'}</button>
       </div></article>`;
   }).join('');
 }
 function renderAll() {
-  if (App.screen === 'home') renderHome();
+  if (App.screen === 'who') renderWho();
+  else if (App.screen === 'home') renderHome();
   else if (App.screen === 'album') renderAlbum();
   else if (App.screen === 'parent') renderParent();
 }
@@ -1482,7 +1644,7 @@ function openGame(id, level) {
   if (!g) return;
   if (isResting(id)) { showRest(id); return; }
   App.game = g;
-  App.level = level != null ? level : (state.lastLevel[id] || 0);
+  App.level = level != null ? level : (me().lastLevel[id] || 0);
   closeOverlay(); show('game');
   $('#g-title').textContent = g.name;
   renderLevels();
@@ -1511,16 +1673,12 @@ function handleWin(info) {
   const bonus = info.bonus || 0;
   const floor = Math.max(2, Math.ceil(lv.points * 0.2));
   const pts = Math.max(floor, lv.points + bonus - App.hints * 5);
-  if (state.lastGame === g.id) state.streak++; else { state.lastGame = g.id; state.streak = 1; }
-  state.plays[g.id] = (state.plays[g.id] || 0) + 1;
-  state.lastLevel[g.id] = App.level;
-  state.points += pts; state.gauge += pts;
-  const fresh = [];
-  while (state.gauge >= state.settings.perSticker) {
-    state.gauge -= state.settings.perSticker;
-    const s = pickSticker();
-    state.board.push(s); state.album[s] = (state.album[s] || 0) + 1; fresh.push(s);
-  }
+  const k = me();
+  if (k.lastGame === g.id) k.streak++; else { k.lastGame = g.id; k.streak = 1; }
+  k.plays[g.id] = (k.plays[g.id] || 0) + 1;
+  k.lastLevel[g.id] = App.level;
+  k.points += pts; k.gauge += pts;
+  const fresh = awardStickers(k);
   save();
   Sound.play('win');
   const parts = [`${lv.name} ${lv.points}점`];
@@ -1528,8 +1686,18 @@ function handleWin(info) {
   if (App.hints) parts.push(`힌트 ${App.hints}번 −${lv.points + bonus - pts}점`);
   setTimeout(() => showResult(pts, parts.join(' · '), fresh), 650);
 }
-function pickSticker() {
-  const missing = STICKERS.filter(s => !state.album[s]);
+// Turns full gauges into stickers for one child; returns the new stickers.
+function awardStickers(k) {
+  const fresh = [];
+  while (k.gauge >= state.settings.perSticker) {
+    k.gauge -= state.settings.perSticker;
+    const s = pickSticker(k);
+    k.board.push(s); k.album[s] = (k.album[s] || 0) + 1; fresh.push(s);
+  }
+  return fresh;
+}
+function pickSticker(k) {
+  const missing = STICKERS.filter(s => !k.album[s]);
   if (missing.length && Math.random() < .75) return missing[rint(missing.length)];
   return STICKERS[rint(STICKERS.length)];
 }
@@ -1553,9 +1721,9 @@ function otherGameButtons(exceptId) {
   return GAMES.filter(g => g.id !== exceptId && !isResting(g.id)).map(g => `<button class="btn go" data-play="${g.id}"><span class="ico">▶️</span>${esc(g.name)}</button>`).join('');
 }
 function showResult(pts, detail, fresh) {
-  const g = App.game, per = state.settings.perSticker;
+  const g = App.game, per = state.settings.perSticker, k = me();
   const rest = isResting(g.id);
-  const ready = state.board.length >= 5;
+  const ready = k.board.length >= 5;
   openOverlay(`
     ${STAMP}
     <div class="big">+${pts}점</div>
@@ -1563,7 +1731,7 @@ function showResult(pts, detail, fresh) {
     ${fresh.length ? `<h2>새 스티커를 받았어요!</h2><div class="new-stickers">${fresh.map(s => stickerHTML(s, 'pop')).join('')}</div>` : ''}
     <div class="gauge">
       <div class="gauge-bar"><div class="gauge-fill" id="r-fill" style="width:0"></div></div>
-      <div class="gauge-text">다음 스티커까지 <b>${per - state.gauge}점</b> · 스티커 판 ${Math.min(5, state.board.length)} / 5장</div>
+      <div class="gauge-text">다음 스티커까지 <b>${per - k.gauge}점</b> · 스티커 판 ${Math.min(5, k.board.length)} / 5장</div>
     </div>
     ${ready ? `<div class="callout">🎁 스티커 5장을 다 모았어요! 선물 상자를 열 수 있어요</div>` : ''}
     ${rest ? `<p><b>${esc(g.name)}</b>은(는) ${state.settings.maxStreak}번 연속으로 했으니 잠깐 쉬어요. 다른 게임을 해 볼까요?</p>` : ''}
@@ -1572,7 +1740,7 @@ function showResult(pts, detail, fresh) {
       ${rest ? otherGameButtons(g.id) : '<button class="btn go" data-act="next"><span class="ico">🎲</span>다음 문제</button>'}
       <button class="btn" data-act="home"><span class="ico">🏠</span>홈으로</button>
     </div>`);
-  requestAnimationFrame(() => requestAnimationFrame(() => { const f = $('#r-fill'); if (f) f.style.width = Math.min(100, state.gauge / per * 100) + '%'; }));
+  requestAnimationFrame(() => requestAnimationFrame(() => { const f = $('#r-fill'); if (f) f.style.width = Math.min(100, k.gauge / per * 100) + '%'; }));
   if (fresh.length) setTimeout(() => Sound.play('sticker'), 500);
   confetti(40);
 }
@@ -1597,11 +1765,12 @@ function pickGift() {
   return inTier[rint(inTier.length)];
 }
 function openGiftFlow() {
-  if (state.board.length < 5) { toast(`스티커 ${5 - state.board.length}장 더 모으면 열 수 있어요`); return; }
+  const k = me();
+  if (k.board.length < 5) { toast(`스티커 ${5 - k.board.length}장 더 모으면 열 수 있어요`); return; }
   const prize = pickGift();
   let taps = 0;
   const o = openOverlay(`
-    <h2 id="gift-h">선물 상자가 도착했어요!</h2>
+    <h2 id="gift-h">${esc(k.name)}의 선물 상자가 도착했어요!</h2>
     <p id="gift-p">상자를 톡톡톡 세 번 눌러 보세요</p>
     <button class="gift-stage" id="gift-stage" aria-label="선물 상자 누르기" style="border:0;background:none;padding:0">
       <div class="rays"></div>
@@ -1629,8 +1798,8 @@ function openGiftFlow() {
     st.classList.remove('shake1', 'shake2'); void st.offsetWidth;
     if (taps < 3) { st.classList.add(taps === 1 ? 'shake1' : 'shake2'); Sound.play('tap'); o.querySelector('#gift-p').textContent = taps === 1 ? '조금 더! 두 번 더 눌러요' : '마지막 한 번!'; return; }
     st.classList.add('open'); Sound.play('gift'); confetti(80);
-    state.board.splice(0, 5);
-    state.gifts.unshift({ id: prize.id, emoji: prize.emoji, name: prize.name, tier: prize.tier, at: Date.now(), delivered: false });
+    k.board.splice(0, 5);
+    k.gifts.unshift({ id: prize.id, emoji: prize.emoji, name: prize.name, tier: prize.tier, at: Date.now(), delivered: false });
     save();
     o.querySelector('#gift-h').textContent = '짜잔! 선물이 나왔어요';
     o.querySelector('#gift-p').hidden = true;
@@ -1652,12 +1821,14 @@ function confetti(n) {
 // ---------- album ----------
 const fmtDate = t => { const d = new Date(t); return `${d.getMonth() + 1}월 ${d.getDate()}일`; };
 function renderAlbum() {
-  const got = STICKERS.filter(s => state.album[s]).length;
+  const k = me();
+  $('#album-title').textContent = `${k.name}의 스티커 앨범`;
+  const got = STICKERS.filter(s => k.album[s]).length;
   $('#album-count').textContent = `모은 스티커 ${got} / ${STICKERS.length}종`;
-  $('#album').innerHTML = STICKERS.map(s => state.album[s]
-    ? `<div class="cell">${stickerHTML(s)}<span class="cnt">${state.album[s]}장</span></div>`
+  $('#album').innerHTML = STICKERS.map(s => k.album[s]
+    ? `<div class="cell">${stickerHTML(s)}<span class="cnt">${k.album[s]}장</span></div>`
     : `<div class="cell"><span class="unknown">?</span><span class="cnt">아직 없어요</span></div>`).join('');
-  $('#gift-history').innerHTML = state.gifts.length ? state.gifts.map(g => `
+  $('#gift-history').innerHTML = k.gifts.length ? k.gifts.map(g => `
     <div class="row"><span class="emo">${esc(g.emoji)}</span>
       <span class="name">${esc(g.name)}<small>${fmtDate(g.at)} · ${TIERS[g.tier] ? TIERS[g.tier].name : ''} 선물</small></span>
       ${g.delivered ? '<span class="status-ok">받았어요 ✔</span>' : '<span class="status-wait">부모님께 받기 전</span>'}</div>`).join('')
@@ -1687,16 +1858,16 @@ function parentGate(onPass) {
     else o.querySelector('#gate-msg').textContent = '답이 달라요. 다시 입력해 주세요';
   });
 }
-// Wipes points, stickers, album and gift history. Gift list and rules stay.
-function resetProgress() {
-  const keep = { settings: state.settings, giftList: state.giftList };
-  state = { ...defaultState(), ...keep }; save();
+// Wipes one child's points, stickers, album and gift history. The other child, gift list and rules stay.
+function resetProgress(k) {
+  Object.assign(k, blankProgress()); save();
 }
 function confirmStartOver() {
+  const k = me();
   openOverlay(`
     <div style="font-size:56px; font-family:var(--emoji); line-height:1">🔄</div>
-    <h2>처음부터 다시 하기</h2>
-    <p>점수, 스티커, 앨범, 받은 선물 기록을 모두 지우고 0점부터 시작해요.<br>선물 목록과 규칙은 그대로 남아요. 지운 기록은 되돌릴 수 없어요.</p>
+    <h2>${esc(k.name)} 처음부터 다시 하기</h2>
+    <p>${esc(k.name)}의 점수, 스티커, 앨범, 받은 선물 기록을 모두 지우고 0점부터 시작해요.<br>다른 아이의 기록, 선물 목록, 규칙은 그대로 남아요. 지운 기록은 되돌릴 수 없어요.</p>
     <div class="btns">
       <button class="btn red" data-act="start-over-yes">네, 처음부터 할래요</button>
       <button class="btn" data-act="close" autofocus>아니요</button>
@@ -1707,10 +1878,16 @@ function renderParent() {
   $('#set-streak').value = String(state.settings.maxStreak);
   const per = state.settings.perSticker;
   $('#pace-note').textContent = `지금 설정이면 보통 난이도 문제를 약 ${Math.ceil(per * 5 / 20)}개 풀 때마다 선물 상자 하나가 열려요.`;
-  $('#parent-history').innerHTML = state.gifts.length ? state.gifts.map((g, i) => `
+  $('#kid-list').innerHTML = state.kids.map((k, i) => `
+    <div class="row">
+      <input type="text" class="emo-in" data-kid-emoji="${i}" value="${esc(k.emoji)}" maxlength="4" aria-label="${esc(k.name)} 그림 문자">
+      <input type="text" class="name-in" data-kid-name="${i}" value="${esc(k.name)}" maxlength="12" aria-label="${i + 1}번째 아이 이름">
+      <span class="name"><small>⭐ ${k.points}점 · 스티커 ${Object.values(k.album).reduce((a, b) => a + b, 0)}장 · 선물 ${k.gifts.length}개</small></span></div>`).join('');
+  const opened = state.kids.flatMap((k, ki) => k.gifts.map((g, gi) => ({ k, g, ki, gi }))).sort((a, b) => b.g.at - a.g.at);
+  $('#parent-history').innerHTML = opened.length ? opened.map(({ k, g, ki, gi }) => `
     <div class="row"><span class="emo">${esc(g.emoji)}</span>
-      <span class="name">${esc(g.name)}<small>${fmtDate(g.at)}에 열었어요</small></span>
-      <label class="switch"><input type="checkbox" data-deliver="${i}" ${g.delivered ? 'checked' : ''}>전달 완료</label></div>`).join('')
+      <span class="name">${esc(g.name)}<small>${esc(k.name)} · ${fmtDate(g.at)}에 열었어요</small></span>
+      <label class="switch"><input type="checkbox" data-deliver="${ki}:${gi}" ${g.delivered ? 'checked' : ''}>전달 완료</label></div>`).join('')
     : '<p class="empty">아직 열린 선물 상자가 없어요.</p>';
   $('#gift-list').innerHTML = state.giftList.map((g, i) => `
     <div class="row"><span class="emo">${esc(g.emoji)}</span>
@@ -1718,7 +1895,7 @@ function renderParent() {
       <select data-tier="${i}" aria-label="${esc(g.name)} 등급">${[1, 2, 3].map(t => `<option value="${t}" ${g.tier === t ? 'selected' : ''}>${TIERS[t].name}</option>`).join('')}</select>
       <label class="switch"><input type="checkbox" data-on="${i}" ${g.on ? 'checked' : ''}>나와요</label>
       <button class="btn small" data-del="${i}" aria-label="${esc(g.name)} 지우기">지우기</button></div>`).join('');
-  $('#reset-row').innerHTML = '<button class="btn small red" id="btn-reset">진행 상황 지우기</button>';
+  $('#reset-row').innerHTML = state.kids.map((k, i) => `<button class="btn small red" data-reset-kid="${i}"><span class="ico">${esc(k.emoji)}</span>${esc(k.name)} 기록 지우기</button>`).join('');
   if (!window.claude && !$('#share-url')) {
     $('#share-note').textContent = '아이 태블릿에서 아래 주소를 열어 주세요. 진행 상황은 기기마다 그 브라우저에 따로 저장돼요.';
     $('#share-box').innerHTML = `<div class="form-row"><input type="text" class="name-in" id="share-url" readonly value="${esc(location.href.split('#')[0])}" aria-label="게임 주소"><button class="btn small go" id="btn-copy-link">주소 복사</button></div>`;
@@ -1730,6 +1907,7 @@ function renderAlbumScreen() { show('album'); renderAlbum(); }
 document.addEventListener('click', e => {
   const t = e.target.closest('button, [data-play], [data-act]');
   if (!t) return;
+  if (t.dataset.kid) { App.kid = t.dataset.kid; Sound.play('tap'); show('home'); renderHome(); return; }
   if (t.dataset.play) { openGame(t.dataset.play); return; }
   if (t.dataset.level != null && t.closest('#g-levels')) {
     App.level = +t.dataset.level; renderLevels(); startPuzzle(); return;
@@ -1741,7 +1919,12 @@ document.addEventListener('click', e => {
     case 'gift': if (App.inst) { App.inst.destroy(); App.inst = null; } show('home'); renderHome(); openGiftFlow(); return;
     case 'gift-done': closeOverlay(); show('home'); renderHome(); return;
     case 'close': closeOverlay(); return;
-    case 'start-over-yes': resetProgress(); closeOverlay(); show('home'); renderHome(); toast('처음부터 다시 시작해요!'); return;
+    case 'start-over-yes': resetProgress(me()); closeOverlay(); show('home'); renderHome(); toast(`${me().name}, 처음부터 다시 시작해요!`); return;
+  }
+  if (t.dataset.resetKid != null) {
+    const k = state.kids[+t.dataset.resetKid];
+    $('#reset-row').innerHTML = `<span>정말 ${esc(k.name)}의 기록을 모두 지울까요? 되돌릴 수 없어요.</span><button class="btn small red" id="btn-reset-yes" data-which="${t.dataset.resetKid}">네, 지워요</button><button class="btn small" id="btn-reset-no">아니요</button>`;
+    return;
   }
   if (t.dataset.del != null) {
     if (state.giftList.length <= 1) { toast('선물은 하나 이상 있어야 해요'); return; }
@@ -1750,6 +1933,7 @@ document.addEventListener('click', e => {
   switch (t.id) {
     case 'btn-sound': state.settings.sound = !state.settings.sound; save(); renderHome(); if (state.settings.sound) Sound.play('tap'); return;
     case 'btn-parent': parentGate(); return;
+    case 'btn-who': show('who'); renderWho(); return;
     case 'btn-album': renderAlbumScreen(); return;
     case 'btn-start-over': parentGate(confirmStartOver); return;
     case 'giftbox': openGiftFlow(); return;
@@ -1763,9 +1947,6 @@ document.addEventListener('click', e => {
       if (App.inst.hint()) { if ($('#overlay').hidden) toast(`힌트 ${App.hints}/${MAX_HINTS} 사용 (−5점)`); }
       else App.hints--;
       return;
-    case 'btn-reset':
-      $('#reset-row').innerHTML = '<span>정말 모두 지울까요? 되돌릴 수 없어요.</span><button class="btn small red" id="btn-reset-yes">네, 지워요</button><button class="btn small" id="btn-reset-no">아니요</button>';
-      return;
     case 'btn-reset-no': renderParent(); return;
     case 'btn-copy-link': {
       const inp = $('#share-url');
@@ -1775,17 +1956,30 @@ document.addEventListener('click', e => {
       return;
     }
     case 'btn-reset-yes': {
-      resetProgress(); renderParent(); toast('진행 상황을 지웠어요'); return;
+      const k = state.kids[+t.dataset.which];
+      if (k) { resetProgress(k); renderParent(); toast(`${k.name}의 기록을 지웠어요`); }
+      return;
     }
   }
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.id === 'set-per') { state.settings.perSticker = +t.value; while (state.gauge >= state.settings.perSticker) { state.gauge -= state.settings.perSticker; const s = pickSticker(); state.board.push(s); state.album[s] = (state.album[s] || 0) + 1; } save(); renderParent(); }
+  if (t.id === 'set-per') { state.settings.perSticker = +t.value; state.kids.forEach(awardStickers); save(); renderParent(); }
   else if (t.id === 'set-streak') { state.settings.maxStreak = +t.value; save(); renderParent(); }
   else if (t.dataset.on != null) { state.giftList[+t.dataset.on].on = t.checked; save(); }
   else if (t.dataset.tier != null) { state.giftList[+t.dataset.tier].tier = +t.value; save(); }
-  else if (t.dataset.deliver != null) { state.gifts[+t.dataset.deliver].delivered = t.checked; save(); }
+  else if (t.dataset.deliver != null) {
+    const [ki, gi] = t.dataset.deliver.split(':').map(Number), g = state.kids[ki] && state.kids[ki].gifts[gi];
+    if (g) { g.delivered = t.checked; save(); }
+  }
+  else if (t.dataset.kidName != null) {
+    const k = state.kids[+t.dataset.kidName], v = t.value.trim().slice(0, 12);
+    if (v) { k.name = v; save(); } renderParent();
+  }
+  else if (t.dataset.kidEmoji != null) {
+    const k = state.kids[+t.dataset.kidEmoji], v = t.value.trim().slice(0, 4);
+    if (v) { k.emoji = v; save(); } renderParent();
+  }
 });
 $('#gift-add').addEventListener('submit', e => {
   e.preventDefault();
@@ -1802,6 +1996,6 @@ document.addEventListener('keydown', e => {
   }
 });
 
-renderHome();
+show('who'); renderWho();
 Cloud.init();
 </script>
