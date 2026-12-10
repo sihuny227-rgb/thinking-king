@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>사고력 왕</title>
+<meta name="claude:search" content="아이용 사고력 게임 모음이에요. 칠교 퍼즐, 펜토미노 모양 채우기, 미로 찾기를 풀면 점수가 쌓이고, 점수로 스티커를 모아 스티커 5장이면 선물 상자를 열어요. 모눈종이 배경에 노란 학습지 틀과 참 잘했어요 도장이 있는 밝은 화면이에요. 탱그램, 펜토미노, 미로 게임, 스티커 보상판.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -384,6 +385,7 @@ input.name-in { flex: 1; min-width: 10rem; }
 
     <div class="bottom-links">
       <button class="btn" id="btn-album"><span class="ico">📒</span>스티커 앨범 · 받은 선물</button>
+      <button class="btn" id="btn-start-over" style="margin-left:auto"><span class="ico">🔄</span>처음부터 다시 하기</button>
     </div>
   </main>
 
@@ -1568,7 +1570,7 @@ function renderAlbum() {
 }
 
 // ---------- parent ----------
-function parentGate() {
+function parentGate(onPass) {
   const a = 6 + rint(4), b = 6 + rint(4);
   const o = openOverlay(`
     <div style="font-size:56px; font-family:var(--emoji); line-height:1">🔒</div>
@@ -1583,9 +1585,27 @@ function parentGate() {
     <button class="btn small" data-act="close">닫기</button>`);
   o.querySelector('#gate').addEventListener('submit', e => {
     e.preventDefault();
-    if (+o.querySelector('#gate-in').value === a * b) { closeOverlay(); show('parent'); renderParent(); }
+    if (+o.querySelector('#gate-in').value === a * b) {
+      closeOverlay();
+      if (onPass) onPass(); else { show('parent'); renderParent(); }
+    }
     else o.querySelector('#gate-msg').textContent = '답이 달라요. 다시 입력해 주세요';
   });
+}
+// Wipes points, stickers, album and gift history. Gift list and rules stay.
+function resetProgress() {
+  const keep = { settings: state.settings, giftList: state.giftList };
+  state = { ...defaultState(), ...keep }; save();
+}
+function confirmStartOver() {
+  openOverlay(`
+    <div style="font-size:56px; font-family:var(--emoji); line-height:1">🔄</div>
+    <h2>처음부터 다시 하기</h2>
+    <p>점수, 스티커, 앨범, 받은 선물 기록을 모두 지우고 0점부터 시작해요.<br>선물 목록과 규칙은 그대로 남아요. 지운 기록은 되돌릴 수 없어요.</p>
+    <div class="btns">
+      <button class="btn red" data-act="start-over-yes">네, 처음부터 할래요</button>
+      <button class="btn" data-act="close" autofocus>아니요</button>
+    </div>`);
 }
 function renderParent() {
   $('#set-per').value = String(state.settings.perSticker);
@@ -1626,6 +1646,7 @@ document.addEventListener('click', e => {
     case 'gift': if (App.inst) { App.inst.destroy(); App.inst = null; } show('home'); renderHome(); openGiftFlow(); return;
     case 'gift-done': closeOverlay(); show('home'); renderHome(); return;
     case 'close': closeOverlay(); return;
+    case 'start-over-yes': resetProgress(); closeOverlay(); show('home'); renderHome(); toast('처음부터 다시 시작해요!'); return;
   }
   if (t.dataset.del != null) {
     if (state.giftList.length <= 1) { toast('선물은 하나 이상 있어야 해요'); return; }
@@ -1635,6 +1656,7 @@ document.addEventListener('click', e => {
     case 'btn-sound': state.settings.sound = !state.settings.sound; save(); renderHome(); if (state.settings.sound) Sound.play('tap'); return;
     case 'btn-parent': parentGate(); return;
     case 'btn-album': renderAlbumScreen(); return;
+    case 'btn-start-over': parentGate(confirmStartOver); return;
     case 'giftbox': openGiftFlow(); return;
     case 'g-back': goHome(); return;
     case 'g-new': startPuzzle(); return;
@@ -1658,8 +1680,7 @@ document.addEventListener('click', e => {
       return;
     }
     case 'btn-reset-yes': {
-      const keep = { settings: state.settings, giftList: state.giftList };
-      state = { ...defaultState(), ...keep }; save(); renderParent(); toast('진행 상황을 지웠어요'); return;
+      resetProgress(); renderParent(); toast('진행 상황을 지웠어요'); return;
     }
   }
 });
