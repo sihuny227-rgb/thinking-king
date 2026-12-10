@@ -407,7 +407,7 @@ input.name-in { flex: 1; min-width: 10rem; }
 
     <div class="rule">
       <span class="ico">🔁</span>
-      <p><b id="rule-text">같은 게임은 연속 2번까지!</b> 한 게임을 계속하면 잠깐 쉬어요. 다른 게임을 한 번 하면 다시 깨어나요.</p>
+      <p><b id="rule-text">같은 게임은 연속 2번까지!</b> <span id="rule-wake">한 게임을 계속하면 잠깐 쉬어요. 다른 게임을 각각 2번씩 끝내면 다시 깨어나요.</span></p>
     </div>
 
     <section style="display:grid; gap:14px">
@@ -538,7 +538,8 @@ const Core = (() => {
     P: { pts: [[0, 0], [2, 0], [3, 1], [1, 1]] },
   };
   const TANGRAM_SET = ['L', 'L', 'M', 'S', 'S', 'Q', 'P'];
-  const TANGRAM_COLORS = ['#ff6b57', '#ff9f43', '#ffc93c', '#3b97ff', '#5bc0eb', '#23b26d', '#8668f2'];
+  // Same-size pieces share a color: two big red triangles, one yellow medium, two small blue, a green square, a purple parallelogram.
+  const TANGRAM_COLORS = ['#ff6b57', '#ff8f7d', '#ffc93c', '#3b97ff', '#74b6ff', '#23b26d', '#8668f2'];
 
   // ----- Tangram geometry: pieces turn in 45-degree steps, so it works on real polygons -----
   const r6 = v => { const r = Math.round(v * 1e6) / 1e6; return r === 0 ? 0 : r; };
@@ -820,8 +821,9 @@ const KID_DEFAULTS = [
   { id: 'k2', name: '하온', emoji: '🐰', color: '#ffd9e6' },
 ];
 const GIFT_AT = 10; // stickers needed to open one gift box
+const REST_GAMES = 2; // a resting game wakes up once every other game has been finished this many times
 function blankProgress() {
-  return { points: 0, gauge: 0, board: [], album: {}, gifts: [], lastGame: null, streak: 0, plays: {}, lastLevel: {} };
+  return { points: 0, gauge: 0, board: [], album: {}, gifts: [], lastGame: null, streak: 0, plays: {}, lastLevel: {}, rest: {} };
 }
 const PROGRESS_KEYS = Object.keys(blankProgress());
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
@@ -829,7 +831,13 @@ function fixKid(k, d) {
   const out = { ...d, ...blankProgress(), ...k, id: d.id, color: d.color };
   if (!Array.isArray(out.board)) out.board = [];
   if (!Array.isArray(out.gifts)) out.gifts = [];
-  ['album', 'plays', 'lastLevel'].forEach(key => { if (!isObj(out[key])) out[key] = {}; });
+  ['album', 'plays', 'lastLevel', 'rest'].forEach(key => { if (!isObj(out[key])) out[key] = {}; });
+  // rest[game] counts how often each other game was finished since that game started resting.
+  Object.keys(out.rest).forEach(id => {
+    const r = out.rest[id];
+    if (!isObj(r)) { out.rest[id] = {}; return; } // an older shape restarts the count
+    Object.keys(r).forEach(g => { r[g] = Math.max(0, Math.round(+r[g] || 0)); });
+  });
   out.points = +out.points || 0; out.gauge = +out.gauge || 0; out.streak = +out.streak || 0;
   out.name = String(out.name || d.name).slice(0, 12);
   out.emoji = String(out.emoji || d.emoji).slice(0, 4);
@@ -837,7 +845,7 @@ function fixKid(k, d) {
 }
 function defaultState() {
   return {
-    v: 3, kids: KID_DEFAULTS.map(d => fixKid({}, d)),
+    v: 4, kids: KID_DEFAULTS.map(d => fixKid({}, d)),
     settings: { perSticker: 50, maxStreak: 2, sound: true },
     giftList: DEFAULT_GIFTS.map(g => ({ ...g })), updatedAt: 0,
   };
@@ -851,6 +859,8 @@ function migrate(s) {
     out.kids = KID_DEFAULTS.map((kd, i) => fixKid(s.kids.find(k => k && k.id === kd.id) || s.kids[i] || {}, kd));
     // v3: both children are rabbits. Only the old default lion changes; an emoji a parent picked stays.
     if ((+s.v || 0) < 3 && out.kids[0].emoji === '🦁') out.kids[0].emoji = KID_DEFAULTS[0].emoji;
+    // v4: a game that was resting under the old rule keeps resting under the new one.
+    if ((+s.v || 0) < 4) out.kids.forEach(k => { if (k.lastGame && k.streak >= out.settings.maxStreak) { k.rest[k.lastGame] = {}; k.streak = 0; } });
   } else {
     // Saved before there were two players: the old progress becomes the first child's.
     const old = {};
@@ -1050,13 +1060,16 @@ function polyGeo(cfg, P) {
 
 function PlacePuzzle(stage, tools, cfg) {
   const { kind, boardW, boardH, drawBoard, onWin, api } = cfg;
-  const ts = kind === 'tangram' ? 0.62 : 0.56;
-  const SLOT = kind === 'tangram' ? 3.1 : 3.3;
+  // Tangram pieces wait in the tray at their real size, so a big triangle there looks exactly as big as its place on the board.
+  const ts = kind === 'tangram' ? 1 : 0.56;
   const svg = svgEl('svg', { class: 'stage-svg', role: 'application', 'aria-label': '퍼즐 판' });
   const gTray = svgEl('g'), gFrame = svgEl('g'), gBoard = svgEl('g'), gGhost = svgEl('g', { class: 'ghost' }), gPieces = svgEl('g');
   svg.append(gTray, gFrame, gBoard, gGhost, gPieces);
   stage.append(svg);
   const P = cfg.pieces.map((p, i) => ({ ...p, i, placed: false, x: 0, y: 0, g: null }));
+  // Each tray slot is a square big enough for its piece in every turn, so bigger pieces get bigger slots.
+  const SZ = P.map(p => kind !== 'tangram' ? 3.3
+    : Math.max(...[0, 1, 2, 3, 4, 5, 6, 7].flatMap(r => [0, 1].map(f => { const o = Core.tanShape(p.type, r, f); return Math.max(o.w, o.h); }))) + 0.5);
   const geo = kind === 'tangram' ? polyGeo(cfg, P) : gridGeo(cfg, P);
   P.forEach(p => { geo.sync(p); p.init = { rot: p.rot, flip: p.flip }; });
   let L = null, sel = -1, drag = null, done = false;
@@ -1081,25 +1094,43 @@ function PlacePuzzle(stage, tools, cfg) {
   }
   function select(i) { sel = i; P.forEach(p => p.g.classList.toggle('sel', p.i === i)); }
 
+  // Packs the tray slots into rows, in piece order, no wider than maxW.
+  function packTray(maxW) {
+    const rows = []; let row = null;
+    SZ.forEach((sz, i) => {
+      if (!row || row.w + sz > maxW + 1e-6) rows.push(row = { w: 0, h: 0, items: [] });
+      row.items.push(i); row.w += sz; row.h = Math.max(row.h, sz);
+    });
+    return { rows, TW: Math.max(...rows.map(r => r.w)), TH: rows.reduce((a, r) => a + r.h, 0) };
+  }
   function layout() {
     const cw = Math.max(80, stage.clientWidth), ch = Math.max(80, stage.clientHeight);
-    const pad = 0.7, gap = 0.5, n = P.length;
+    const pad = 0.7, gap = 0.5;
     const BW = boardW + pad * 2, BH = boardH + pad * 2;
+    const widths = new Set();
+    SZ.forEach((_, i) => { let w = 0; for (let j = i; j < SZ.length; j++) { w += SZ[j]; widths.add(Math.round(w * 1e6) / 1e6); } });
     let best = null;
-    for (const mode of ['side', 'bottom']) for (let cols = 1; cols <= n; cols++) {
-      const rows = Math.ceil(n / cols), TW = cols * SLOT, TH = rows * SLOT;
+    for (const mode of ['side', 'bottom']) for (const maxW of [...widths].sort((a, b) => a - b)) {
+      const t = packTray(maxW), { TW, TH } = t;
       const W = mode === 'side' ? BW + gap + TW : Math.max(BW, TW);
       const H = mode === 'side' ? Math.max(BH, TH) : BH + gap + TH;
       const scale = Math.min(cw / W, ch / H);
-      if (!best || scale > best.scale * 1.001) best = { mode, cols, rows, W, H, TW, TH, scale };
+      if (!best || scale > best.scale * 1.001) best = { mode, t, W, H, TW, TH, scale };
     }
-    const { mode, cols, W, H, TW, TH } = best;
+    const { mode, t, W, H, TW, TH } = best;
     const fx = mode === 'side' ? 0 : (W - BW) / 2, fy = mode === 'side' ? (H - BH) / 2 : 0;
     const tx = mode === 'side' ? BW + gap : (W - TW) / 2, ty = mode === 'side' ? (H - TH) / 2 : BH + gap;
-    L = { W, H, bx: fx + pad, by: fy + pad, slots: P.map((p, i) => ({ cx: tx + (i % cols + .5) * SLOT, cy: ty + (Math.floor(i / cols) + .5) * SLOT })) };
+    const slots = [];
+    let rowY = ty;
+    t.rows.forEach(r => {
+      let x = tx + (TW - r.w) / 2;
+      r.items.forEach(i => { slots[i] = { cx: x + SZ[i] / 2, cy: rowY + r.h / 2, s: SZ[i] }; x += SZ[i]; });
+      rowY += r.h;
+    });
+    L = { W, H, bx: fx + pad, by: fy + pad, slots };
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     gFrame.innerHTML = `<rect x="${fx + .12}" y="${fy + .12}" width="${BW - .24}" height="${BH - .24}" rx=".45" fill="#fff" stroke="#ffc93c" stroke-width=".24"/>`;
-    gTray.innerHTML = L.slots.map(s => `<rect x="${s.cx - SLOT / 2 + .12}" y="${s.cy - SLOT / 2 + .12}" width="${SLOT - .24}" height="${SLOT - .24}" rx=".4" fill="#ffffff" fill-opacity=".7" stroke="#c9d7ea" stroke-width=".06" stroke-dasharray=".2 .14"/>`).join('');
+    gTray.innerHTML = L.slots.map(s => `<rect x="${s.cx - s.s / 2 + .12}" y="${s.cy - s.s / 2 + .12}" width="${s.s - .24}" height="${s.s - .24}" rx=".4" fill="#ffffff" fill-opacity=".7" stroke="#c9d7ea" stroke-width=".06" stroke-dasharray=".2 .14"/>`).join('');
     gBoard.setAttribute('transform', `translate(${L.bx} ${L.by})`);
     gGhost.setAttribute('transform', `translate(${L.bx} ${L.by})`);
     drawBoard(gBoard);
@@ -1577,7 +1608,25 @@ const MAX_HINTS = 3;
 
 // The child playing now. Asked on every start, so it is not saved.
 function me() { return state.kids.find(k => k.id === App.kid) || state.kids[0]; }
-function isResting(id) { const k = me(); return k.lastGame === id && k.streak >= state.settings.maxStreak; }
+// What a resting game still waits for: [{ g, left }] for each other game not yet finished REST_GAMES times.
+function restNeeds(k, id) {
+  const r = k.rest[id];
+  if (!r) return [];
+  return GAMES.filter(g => g.id !== id).map(g => ({ g, left: Math.max(0, REST_GAMES - (r[g.id] || 0)) })).filter(n => n.left > 0);
+}
+// Problems still owed before this game wakes up (0 = ready to play).
+function restLeft(id) {
+  const k = me(), owed = x => restNeeds(k, x).reduce((a, n) => a + n.left, 0);
+  const mine = owed(id);
+  if (!mine) return 0;
+  // Never lock every game at once (possible only when the parent allows 1 in a row): the closest one wakes.
+  const all = GAMES.map(g => owed(g.id));
+  if (all.every(t => t > 0) && mine === Math.min(...all)) return 0;
+  return mine;
+}
+// "모양 채우기 2번, 미로 찾기 1번"
+function restNeedText(id) { return restNeeds(me(), id).map(n => `${esc(n.g.name)} ${n.left}번`).join(', '); }
+function isResting(id) { return restLeft(id) > 0; }
 function show(screen) {
   ['who', 'home', 'game', 'album', 'parent'].forEach(s => { $('#screen-' + s).hidden = s !== screen; });
   App.screen = screen;
@@ -1616,6 +1665,7 @@ function renderHome() {
   $('#gauge-bar').setAttribute('aria-valuenow', k.gauge); $('#gauge-bar').setAttribute('aria-valuemax', per);
   $('#gauge-text').innerHTML = `다음 스티커까지 <b>${per - k.gauge}점</b> 남았어요 · 지금 ${k.gauge} / ${per}점`;
   $('#rule-text').textContent = `같은 게임은 연속 ${state.settings.maxStreak}번까지!`;
+  $('#rule-wake').textContent = `한 게임을 계속하면 잠깐 쉬어요. 다른 게임을 각각 ${REST_GAMES}번씩 끝내면 다시 깨어나요.`;
   const sb = $('#btn-sound');
   sb.setAttribute('aria-pressed', String(state.settings.sound));
   sb.querySelector('.ico').textContent = state.settings.sound ? '🔊' : '🔇';
@@ -1629,7 +1679,7 @@ function renderHome() {
         <h3>${esc(g.name)}</h3>
         <p>${esc(g.desc)}</p>
         <div class="meta">${g.levels.map(l => `<span class="tag">${l.name} ${l.points}점</span>`).join('')}<span class="tag">${k.plays[g.id] || 0}번 성공</span></div>
-        <div class="streak">${rest ? '다른 게임을 한 번 하면 다시 깨어나요!' : streakTxt}</div>
+        <div class="streak">${rest ? `<b>${restNeedText(g.id)}</b> 더 끝내면 깨어나요!` : streakTxt}</div>
         <button class="btn ${rest ? '' : 'go'} play" data-play="${g.id}">${rest ? '<span class="ico">💤</span>쉬는 중' : '<span class="ico">▶️</span>시작하기'}</button>
       </div></article>`;
   }).join('');
@@ -1678,6 +1728,14 @@ function handleWin(info) {
   const pts = Math.max(floor, lv.points + bonus - App.hints * 5);
   const k = me();
   if (k.lastGame === g.id) k.streak++; else { k.lastGame = g.id; k.streak = 1; }
+  // Finishing this game counts toward waking the other resting games.
+  delete k.rest[g.id];
+  Object.keys(k.rest).forEach(id => {
+    if (!GAMES.some(x => x.id === id)) { delete k.rest[id]; return; }
+    k.rest[id][g.id] = (k.rest[id][g.id] || 0) + 1;
+    if (!restNeeds(k, id).length) delete k.rest[id];
+  });
+  if (k.streak >= state.settings.maxStreak) { k.rest[g.id] = {}; k.streak = 0; }
   k.plays[g.id] = (k.plays[g.id] || 0) + 1;
   k.lastLevel[g.id] = App.level;
   k.points += pts; k.gauge += pts;
@@ -1737,7 +1795,7 @@ function showResult(pts, detail, fresh) {
       <div class="gauge-text">다음 스티커까지 <b>${per - k.gauge}점</b> · 스티커 판 ${Math.min(GIFT_AT, k.board.length)} / ${GIFT_AT}장</div>
     </div>
     ${ready ? `<div class="callout">🎁 스티커 ${GIFT_AT}장을 다 모았어요! 선물 상자를 열 수 있어요</div>` : ''}
-    ${rest ? `<p><b>${esc(g.name)}</b>은(는) ${state.settings.maxStreak}번 연속으로 했으니 잠깐 쉬어요. 다른 게임을 해 볼까요?</p>` : ''}
+    ${rest ? `<p><b>${esc(g.name)}</b>은(는) ${state.settings.maxStreak}번 연속으로 했으니 잠깐 쉬어요. <b>${restNeedText(g.id)}</b>을 끝내면 다시 할 수 있어요!</p>` : ''}
     <div class="btns">
       ${ready ? '<button class="btn sun" data-act="gift"><span class="ico">🎁</span>선물 열기</button>' : ''}
       ${rest ? otherGameButtons(g.id) : '<button class="btn go" data-act="next"><span class="ico">🎲</span>다음 문제</button>'}
@@ -1753,7 +1811,7 @@ function showRest(id) {
   openOverlay(`
     <div style="font-size:72px; font-family:var(--emoji); line-height:1">😴</div>
     <h2>${esc(g.name)}은(는) 잠깐 쉬는 중</h2>
-    <p>같은 게임은 연속 ${state.settings.maxStreak}번까지 할 수 있어요.<br>다른 게임을 한 번 하면 다시 깨어나요!</p>
+    <p>같은 게임은 연속 ${state.settings.maxStreak}번까지 할 수 있어요.<br><b>${restNeedText(id)}</b> 더 끝내면 다시 깨어나요!</p>
     <div class="btns">${otherGameButtons(id)}<button class="btn" data-act="home"><span class="ico">🏠</span>홈으로</button></div>`);
 }
 
