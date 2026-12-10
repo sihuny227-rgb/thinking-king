@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>사고력 왕</title>
-<meta name="claude:search" content="아이용 사고력 게임 모음이에요. 아이 두 명이 시작할 때 자기 이름을 골라 점수, 스티커, 선물을 따로 모아요. 칠교 퍼즐 29가지 그림, 펜토미노 모양 채우기와 그림 모양, 열쇠를 찾는 미로 찾기를 풀면 점수가 쌓이고, 스티커 5장이면 선물 상자를 열어요. 모눈종이 배경에 노란 학습지 틀과 참 잘했어요 도장이 있는 밝은 화면이에요. 탱그램, 펜토미노, 미로 게임, 스티커 보상판.">
+<meta name="claude:search" content="아이용 사고력 게임 모음이에요. 아이 두 명이 시작할 때 자기 이름을 골라 점수, 스티커, 선물을 따로 모아요. 칠교 퍼즐 29가지 그림, 펜토미노 모양 채우기와 그림 모양, 열쇠를 찾는 미로 찾기를 풀면 점수가 쌓이고, 스티커 10장이면 선물 상자를 열어요. 모눈종이 배경에 노란 학습지 틀과 참 잘했어요 도장이 있는 밝은 화면이에요. 탱그램, 펜토미노, 미로 게임, 스티커 보상판.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -96,7 +96,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; margin: 0; text
 .board-head h2 { font-size: 1.5rem; }
 .board-head p { margin: 0; color: var(--ink-soft); font-size: .95rem; }
 .board-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.slots { display: flex; gap: 10px; flex-wrap: wrap; }
+.slots { display: grid; grid-template-columns: repeat(5, 64px); gap: 10px; }
 .slot {
   width: 64px; height: 64px; border-radius: 50%;
   border: 3px dashed var(--line); display: grid; place-items: center;
@@ -112,7 +112,7 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; margin: 0; text
 }
 .sticker.pop { animation: pop .6s cubic-bezier(.3,1.6,.5,1) both; }
 @keyframes pop { from { transform: scale(0) rotate(-40deg); } to { transform: scale(1) rotate(var(--r, -6deg)); } }
-.more { font-family: var(--font-display); color: var(--ink-soft); }
+.more { grid-column: 1 / -1; font-family: var(--font-display); color: var(--ink-soft); }
 .giftbox {
   margin-left: auto; display: flex; align-items: center; gap: 12px;
   background: #fff8e3; border: 3px solid var(--ink); border-radius: 18px; padding: 8px 14px 8px 8px;
@@ -342,7 +342,7 @@ input.name-in { flex: 1; min-width: 10rem; }
 @media (max-width: 560px) {
   .giftbox { margin-left: 0; width: 100%; }
   .board-card { padding: 16px 14px; }
-  .slots { gap: 7px; flex-wrap: nowrap; }
+  .slots { gap: 7px; grid-template-columns: repeat(5, 48px); }
   .slot, .sticker { width: 48px; height: 48px; }
   .sticker { font-size: 28px; }
   .g-top h2 { font-size: 1.25rem; }
@@ -385,7 +385,7 @@ input.name-in { flex: 1; min-width: 10rem; }
     <section class="board-card" aria-labelledby="board-title">
       <div class="board-head">
         <h2 id="board-title">스티커 판</h2>
-        <p>스티커 5장을 모으면 선물 상자가 열려요</p>
+        <p>스티커 10장을 모으면 선물 상자가 열려요</p>
       </div>
       <div class="board-row">
         <div class="slots" id="slots"></div>
@@ -396,7 +396,7 @@ input.name-in { flex: 1; min-width: 10rem; }
             <rect x="28" y="17" width="8" height="41" fill="#ffc93c" stroke="#22304d" stroke-width="2.5"/>
             <path d="M32 17 C 22 4, 12 10, 20 16 Z M32 17 C 42 4, 52 10, 44 16 Z" fill="#ffc93c" stroke="#22304d" stroke-width="2.5" stroke-linejoin="round"/>
           </svg>
-          <div style="text-align:left"><b id="gift-title">선물 상자</b><span id="gift-sub">스티커 5장이 필요해요</span></div>
+          <div style="text-align:left"><b id="gift-title">선물 상자</b><span id="gift-sub">스티커 10장이 필요해요</span></div>
         </button>
       </div>
       <div class="gauge">
@@ -411,7 +411,7 @@ input.name-in { flex: 1; min-width: 10rem; }
     </div>
 
     <section style="display:grid; gap:14px">
-      <div class="section-title"><h2>오늘의 사고력 게임</h2><span>쉬움 10점 · 보통 20점 · 어려움 30점</span></div>
+      <div class="section-title"><h2>오늘의 사고력 게임</h2><span>쉬움 5점 · 보통 10점 · 어려움 20점</span></div>
       <div class="games" id="games"></div>
     </section>
 
@@ -819,6 +819,7 @@ const KID_DEFAULTS = [
   { id: 'k1', name: '지온', emoji: '🦁', color: '#cfe6ff' },
   { id: 'k2', name: '하온', emoji: '🐰', color: '#ffd9e6' },
 ];
+const GIFT_AT = 10; // stickers needed to open one gift box
 function blankProgress() {
   return { points: 0, gauge: 0, board: [], album: {}, gifts: [], lastGame: null, streak: 0, plays: {}, lastLevel: {} };
 }
@@ -1283,7 +1284,7 @@ const ptsAttr = poly => poly.map(p => p.map(v => +v.toFixed(4)).join(',')).join(
 registerGame({
   id: 'tangram', name: '칠교 퍼즐', color: '#ffe3dc',
   desc: '일곱 조각을 모두 써서 그림자 모양을 똑같이 만들어요.',
-  levels: [{ name: '쉬움', points: 10, note: '조각 선이 보여요' }, { name: '보통', points: 20, note: '선이 조금만' }, { name: '어려움', points: 30, note: '그림자만' }],
+  levels: [{ name: '쉬움', points: 5, note: '조각 선이 보여요' }, { name: '보통', points: 10, note: '선이 조금만' }, { name: '어려움', points: 20, note: '그림자만' }],
   icon() {
     const f = FIGURES.find(f => f.id === 'cat');
     return `<svg viewBox="-0.3 -0.3 8.6 6.6" aria-hidden="true">${f.polys.map((p, i) => `<polygon points="${ptsAttr(p)}" fill="${Core.TANGRAM_COLORS[i]}" stroke="#22304d" stroke-width=".12" stroke-linejoin="round"/>`).join('')}</svg>`;
@@ -1341,7 +1342,7 @@ const PENTO_PICS = [
 registerGame({
   id: 'pento', name: '모양 채우기', color: '#e3f1ff',
   desc: '펜토미노 조각으로 빈 모양을 빈틈없이 채워요.',
-  levels: [{ name: '쉬움', points: 10, note: '조각 2개' }, { name: '보통', points: 20, note: '조각 3개' }, { name: '어려움', points: 30, note: '색깔 칸 맞추기' }],
+  levels: [{ name: '쉬움', points: 5, note: '조각 2개' }, { name: '보통', points: 10, note: '조각 3개' }, { name: '어려움', points: 20, note: '색깔 칸 맞추기' }],
   icon() {
     const map = { L: '#3b7fd9', P: '#ffd447', Y: '#38b2a3', T: '#9cc84b' };
     const grid = ['LLLLY', 'LPPYY', 'PPPTY', 'TTTTY'];
@@ -1414,7 +1415,7 @@ const objJosa = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >
 registerGame({
   id: 'maze', name: '미로 찾기', color: '#e2f7ea',
   desc: '동물 친구가 먹이까지 갈 수 있게 길을 찾아요. 별을 모으면 보너스, 열쇠가 있으면 먼저 찾아요!',
-  levels: [{ name: '쉬움', points: 10, note: '6×6' }, { name: '보통', points: 20, note: '9×9 · 열쇠 가끔' }, { name: '어려움', points: 30, note: '12×12 · 열쇠' }],
+  levels: [{ name: '쉬움', points: 5, note: '6×6' }, { name: '보통', points: 10, note: '9×9 · 열쇠 가끔' }, { name: '어려움', points: 20, note: '12×12 · 열쇠' }],
   icon() {
     return `<svg viewBox="0 0 120 100" aria-hidden="true"><rect x="6" y="6" width="108" height="88" rx="6" fill="#fff" stroke="#22304d" stroke-width="4"/>
       <path d="M6 30H50M70 6V50H96M30 30V72M50 72H96V94M96 50V30M30 72H6" stroke="#22304d" stroke-width="4" stroke-linecap="round" fill="none"/>
@@ -1593,7 +1594,7 @@ function stickerHTML(s, extra = '') {
 function renderWho() {
   $('#who-cards').innerHTML = state.kids.map(k => `<button class="who-card" data-kid="${k.id}" style="--kid:${k.color}">
       <span class="face" aria-hidden="true">${esc(k.emoji)}</span><b>${esc(k.name)}</b>
-      <span>⭐ ${k.points}점 · 스티커 판 ${Math.min(5, k.board.length)} / 5장</span></button>`).join('');
+      <span>⭐ ${k.points}점 · 스티커 판 ${Math.min(GIFT_AT, k.board.length)} / ${GIFT_AT}장</span></button>`).join('');
 }
 function renderHome() {
   const k = me();
@@ -1602,13 +1603,13 @@ function renderHome() {
   $('#board-title').textContent = `${k.name}의 스티커 판`;
   $('#total-points').textContent = k.points;
   const per = state.settings.perSticker;
-  const shown = k.board.slice(0, 5);
-  $('#slots').innerHTML = [0, 1, 2, 3, 4].map(i => shown[i] ? stickerHTML(shown[i]) : `<span class="slot">${i + 1}</span>`).join('')
-    + (k.board.length > 5 ? `<span class="more">+${k.board.length - 5}장 대기</span>` : '');
-  const ready = k.board.length >= 5;
+  const shown = k.board.slice(0, GIFT_AT);
+  $('#slots').innerHTML = Array.from({ length: GIFT_AT }, (_, i) => shown[i] ? stickerHTML(shown[i]) : `<span class="slot">${i + 1}</span>`).join('')
+    + (k.board.length > GIFT_AT ? `<span class="more">+${k.board.length - GIFT_AT}장 대기</span>` : '');
+  const ready = k.board.length >= GIFT_AT;
   $('#giftbox').classList.toggle('ready', ready);
   $('#gift-title').textContent = ready ? '선물 상자 열기!' : '선물 상자';
-  $('#gift-sub').textContent = ready ? '눌러서 열어 보세요' : `스티커 ${5 - Math.min(5, k.board.length)}장 더 모으면 열려요`;
+  $('#gift-sub').textContent = ready ? '눌러서 열어 보세요' : `스티커 ${GIFT_AT - Math.min(GIFT_AT, k.board.length)}장 더 모으면 열려요`;
   $('#gauge-fill').style.width = Math.min(100, k.gauge / per * 100) + '%';
   $('#gauge-bar').setAttribute('aria-valuenow', k.gauge); $('#gauge-bar').setAttribute('aria-valuemax', per);
   $('#gauge-text').innerHTML = `다음 스티커까지 <b>${per - k.gauge}점</b> 남았어요 · 지금 ${k.gauge} / ${per}점`;
@@ -1723,7 +1724,7 @@ function otherGameButtons(exceptId) {
 function showResult(pts, detail, fresh) {
   const g = App.game, per = state.settings.perSticker, k = me();
   const rest = isResting(g.id);
-  const ready = k.board.length >= 5;
+  const ready = k.board.length >= GIFT_AT;
   openOverlay(`
     ${STAMP}
     <div class="big">+${pts}점</div>
@@ -1731,9 +1732,9 @@ function showResult(pts, detail, fresh) {
     ${fresh.length ? `<h2>새 스티커를 받았어요!</h2><div class="new-stickers">${fresh.map(s => stickerHTML(s, 'pop')).join('')}</div>` : ''}
     <div class="gauge">
       <div class="gauge-bar"><div class="gauge-fill" id="r-fill" style="width:0"></div></div>
-      <div class="gauge-text">다음 스티커까지 <b>${per - k.gauge}점</b> · 스티커 판 ${Math.min(5, k.board.length)} / 5장</div>
+      <div class="gauge-text">다음 스티커까지 <b>${per - k.gauge}점</b> · 스티커 판 ${Math.min(GIFT_AT, k.board.length)} / ${GIFT_AT}장</div>
     </div>
-    ${ready ? `<div class="callout">🎁 스티커 5장을 다 모았어요! 선물 상자를 열 수 있어요</div>` : ''}
+    ${ready ? `<div class="callout">🎁 스티커 ${GIFT_AT}장을 다 모았어요! 선물 상자를 열 수 있어요</div>` : ''}
     ${rest ? `<p><b>${esc(g.name)}</b>은(는) ${state.settings.maxStreak}번 연속으로 했으니 잠깐 쉬어요. 다른 게임을 해 볼까요?</p>` : ''}
     <div class="btns">
       ${ready ? '<button class="btn sun" data-act="gift"><span class="ico">🎁</span>선물 열기</button>' : ''}
@@ -1766,7 +1767,7 @@ function pickGift() {
 }
 function openGiftFlow() {
   const k = me();
-  if (k.board.length < 5) { toast(`스티커 ${5 - k.board.length}장 더 모으면 열 수 있어요`); return; }
+  if (k.board.length < GIFT_AT) { toast(`스티커 ${GIFT_AT - k.board.length}장 더 모으면 열 수 있어요`); return; }
   const prize = pickGift();
   let taps = 0;
   const o = openOverlay(`
@@ -1798,7 +1799,7 @@ function openGiftFlow() {
     st.classList.remove('shake1', 'shake2'); void st.offsetWidth;
     if (taps < 3) { st.classList.add(taps === 1 ? 'shake1' : 'shake2'); Sound.play('tap'); o.querySelector('#gift-p').textContent = taps === 1 ? '조금 더! 두 번 더 눌러요' : '마지막 한 번!'; return; }
     st.classList.add('open'); Sound.play('gift'); confetti(80);
-    k.board.splice(0, 5);
+    k.board.splice(0, GIFT_AT);
     k.gifts.unshift({ id: prize.id, emoji: prize.emoji, name: prize.name, tier: prize.tier, at: Date.now(), delivered: false });
     save();
     o.querySelector('#gift-h').textContent = '짜잔! 선물이 나왔어요';
@@ -1832,7 +1833,7 @@ function renderAlbum() {
     <div class="row"><span class="emo">${esc(g.emoji)}</span>
       <span class="name">${esc(g.name)}<small>${fmtDate(g.at)} · ${TIERS[g.tier] ? TIERS[g.tier].name : ''} 선물</small></span>
       ${g.delivered ? '<span class="status-ok">받았어요 ✔</span>' : '<span class="status-wait">부모님께 받기 전</span>'}</div>`).join('')
-    : '<p class="empty">아직 연 선물 상자가 없어요. 스티커 5장을 모아 봐요!</p>';
+    : '<p class="empty">아직 연 선물 상자가 없어요. 스티커 10장을 모아 봐요!</p>';
 }
 
 // ---------- parent ----------
@@ -1877,7 +1878,7 @@ function renderParent() {
   $('#set-per').value = String(state.settings.perSticker);
   $('#set-streak').value = String(state.settings.maxStreak);
   const per = state.settings.perSticker;
-  $('#pace-note').textContent = `지금 설정이면 보통 난이도 문제를 약 ${Math.ceil(per * 5 / 20)}개 풀 때마다 선물 상자 하나가 열려요.`;
+  $('#pace-note').textContent = `지금 설정이면 보통 난이도 문제를 약 ${Math.ceil(per * GIFT_AT / GAMES[0].levels[1].points)}개 풀 때마다 선물 상자 하나가 열려요.`;
   $('#kid-list').innerHTML = state.kids.map((k, i) => `
     <div class="row">
       <input type="text" class="emo-in" data-kid-emoji="${i}" value="${esc(k.emoji)}" maxlength="4" aria-label="${esc(k.name)} 그림 문자">
