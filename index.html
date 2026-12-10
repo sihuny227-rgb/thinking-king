@@ -486,25 +486,6 @@ const Core = (() => {
     for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   }
-  function pointInPoly(px, py, poly) {
-    let inside = false;
-    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-      const [xi, yi] = poly[i], [xj, yj] = poly[j];
-      if ((yi > py) !== (yj > py) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside;
-    }
-    return inside;
-  }
-  // Each unit square is split by both diagonals into 4 quarters: 0=top 1=right 2=bottom 3=left.
-  const QC = [[0.5, 1 / 6], [5 / 6, 0.5], [0.5, 5 / 6], [1 / 6, 0.5]];
-  function polyQuarters(poly) {
-    const xs = poly.map(p => p[0]), ys = poly.map(p => p[1]);
-    const x0 = Math.floor(Math.min(...xs)), x1 = Math.ceil(Math.max(...xs));
-    const y0 = Math.floor(Math.min(...ys)), y1 = Math.ceil(Math.max(...ys));
-    const out = [];
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++)
-      for (let q = 0; q < 4; q++) if (pointInPoly(x + QC[q][0], y + QC[q][1], poly)) out.push([x, y, q]);
-    return out;
-  }
   const key = (x, y, q = 0) => x + ',' + y + ',' + q;
   const byCell = (a, b) => a[1] - b[1] || a[0] - b[0] || a[2] - b[2];
   // rotate 90deg clockwise on screen (y down): (x,y)->(-y,x); flip mirrors x first
@@ -523,6 +504,63 @@ const Core = (() => {
   };
   const TANGRAM_SET = ['L', 'L', 'M', 'S', 'S', 'Q', 'P'];
   const TANGRAM_COLORS = ['#ff6b57', '#ff9f43', '#ffc93c', '#3b97ff', '#5bc0eb', '#23b26d', '#8668f2'];
+
+  // ----- Tangram geometry: pieces turn in 45-degree steps, so it works on real polygons -----
+  const r6 = v => { const r = Math.round(v * 1e6) / 1e6; return r === 0 ? 0 : r; };
+  const SHAPE_CACHE = {};
+  // Outline of a piece turned rot*45deg clockwise (mirrored first if flip), with its box starting at 0,0.
+  function tanShape(type, rot, flip) {
+    const k = type + rot + flip;
+    if (SHAPE_CACHE[k]) return SHAPE_CACHE[k];
+    const src = TANGRAM[type].pts;
+    const cx = src.reduce((s, p) => s + p[0], 0) / src.length, cy = src.reduce((s, p) => s + p[1], 0) / src.length;
+    const a = (rot % 8) * Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
+    let pts = src.map(([x, y]) => { x -= cx; y -= cy; if (flip) x = -x; return [x * c - y * s, x * s + y * c]; });
+    const mx = Math.min(...pts.map(p => p[0])), my = Math.min(...pts.map(p => p[1]));
+    pts = pts.map(([x, y]) => [r6(x - mx), r6(y - my)]);
+    return (SHAPE_CACHE[k] = { pts, w: Math.max(...pts.map(p => p[0])), h: Math.max(...pts.map(p => p[1])) });
+  }
+  const movePts = (pts, x, y) => pts.map(p => [p[0] + x, p[1] + y]);
+  function polyArea(poly) {
+    let a = 0;
+    for (let i = 0; i < poly.length; i++) { const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % poly.length]; a += x1 * y2 - x2 * y1; }
+    return a / 2;
+  }
+  // Part of the subject polygon inside a convex clip polygon (Sutherland-Hodgman).
+  function clipConvex(subject, clip) {
+    const sg = Math.sign(polyArea(clip)) || 1;
+    let out = subject;
+    for (let i = 0; i < clip.length && out.length; i++) {
+      const A = clip[i], B = clip[(i + 1) % clip.length];
+      const side = P => sg * ((B[0] - A[0]) * (P[1] - A[1]) - (B[1] - A[1]) * (P[0] - A[0]));
+      const inp = out; out = [];
+      for (let j = 0; j < inp.length; j++) {
+        const P = inp[j], Q = inp[(j + 1) % inp.length], sp = side(P), sq = side(Q);
+        if (sp >= 0) out.push(P);
+        if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); out.push([P[0] + (Q[0] - P[0]) * t, P[1] + (Q[1] - P[1]) * t]); }
+      }
+    }
+    return out;
+  }
+  const interArea = (a, b) => { const r = clipConvex(a, b); return r.length < 3 ? 0 : Math.abs(polyArea(r)); };
+  // 'ok' when the piece lies inside the figure (a set of convex polygons) and overlaps none of the others.
+  function tanFit(poly, figPolys, others) {
+    const A = Math.abs(polyArea(poly));
+    let inside = 0;
+    for (const f of figPolys) inside += interArea(poly, f);
+    if (inside < A - 0.02) return 'out';
+    for (const o of others) if (interArea(poly, o) > 0.02) return 'overlap';
+    return 'ok';
+  }
+  const samePts = (a, b) => a.length === b.length && a.every(p => b.some(q => Math.abs(p[0] - q[0]) < 1e-3 && Math.abs(p[1] - q[1]) < 1e-3));
+  // Which piece, turn and position a figure polygon is.
+  function matchTanPoly(poly) {
+    const mx = Math.min(...poly.map(p => p[0])), my = Math.min(...poly.map(p => p[1]));
+    const np = poly.map(([x, y]) => [x - mx, y - my]);
+    for (const t of Object.keys(TANGRAM)) for (let flip = 0; flip < 2; flip++) for (let rot = 0; rot < 8; rot++)
+      if (samePts(tanShape(t, rot, flip).pts, np)) return { type: t, rot, flip, x: mx, y: my, poly };
+    return null;
+  }
 
   const PENTO = {
     F: [[1, 0], [2, 0], [0, 1], [1, 1], [1, 2]],
@@ -543,14 +581,8 @@ const Core = (() => {
     U: '#86c5f0', V: '#c47ac0', W: '#7d6be0', X: '#f4845f', Y: '#38b2a3', Z: '#b98a5a',
   };
 
+  // Grid pieces (pentominoes) turn in 90-degree steps.
   function buildOrient(kind, type, rot, flip) {
-    if (kind === 'tangram') {
-      const pts = TANGRAM[type].pts.map(p => tfPoint(p, rot, flip));
-      const mx = Math.min(...pts.map(p => p[0])), my = Math.min(...pts.map(p => p[1]));
-      const np = pts.map(([x, y]) => [x - mx, y - my]);
-      const cells = polyQuarters(np).sort(byCell);
-      return { rot, flip, pts: np, cells, w: Math.max(...np.map(p => p[0])), h: Math.max(...np.map(p => p[1])), sig: cells.map(c => key(...c)).join(' ') };
-    }
     const cs = PENTO[type].map(p => tfPoint(p, rot, flip));
     const mx = Math.min(...cs.map(p => p[0])), my = Math.min(...cs.map(p => p[1]));
     const sq = cs.map(([x, y]) => [x - mx, y - my]);
@@ -610,18 +642,6 @@ const Core = (() => {
       return false;
     }
     return rec() ? result.slice() : null;
-  }
-
-  // Identify which tangram piece (and orientation/position) a polygon is.
-  function matchTangramPoly(poly) {
-    const xs = poly.map(p => p[0]), ys = poly.map(p => p[1]);
-    const mx = Math.min(...xs), my = Math.min(...ys);
-    const sig = polyQuarters(poly).map(([x, y, q]) => [x - mx, y - my, q]).sort(byCell).map(c => key(...c)).join(' ');
-    for (const t of Object.keys(TANGRAM)) {
-      const oi = orients('tangram', t).findIndex(o => o.sig === sig);
-      if (oi >= 0) return { type: t, oi, x: mx, y: my };
-    }
-    return null;
   }
 
   function cellsBBox(cells) {
@@ -727,8 +747,9 @@ const Core = (() => {
   }
 
   return {
-    rngFrom, shuffle, polyQuarters, key, TANGRAM, TANGRAM_SET, TANGRAM_COLORS, PENTO, PENTO_COLORS,
-    orients, orientIndexFor, solveTiling, matchTangramPoly, genFreeShape, genRect, hasHole, cellsBBox, genMaze, mazePath,
+    rngFrom, shuffle, key, TANGRAM, TANGRAM_SET, TANGRAM_COLORS, PENTO, PENTO_COLORS,
+    tanShape, movePts, polyArea, interArea, tanFit, samePts, matchTanPoly,
+    orients, orientIndexFor, solveTiling, genFreeShape, genRect, hasHole, cellsBBox, genMaze, mazePath,
   };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
@@ -868,22 +889,114 @@ const Sound = {
 // =====================================================================
 //  Placement puzzle engine (used by 칠교 and 모양 채우기)
 // =====================================================================
+// Square cells for pentominoes: pieces turn in 90-degree steps and snap to whole cells.
+function gridGeo(cfg, P) {
+  const { kind, target, solution, hintCells } = cfg, key = Core.key;
+  const tset = new Set(target.map(c => key(...c))), occ = new Map();
+  const orient = p => Core.orients(kind, p.type)[p.oi];
+  const cellsAt = (p, x, y) => orient(p).cells.map(c => key(c[0] + x, c[1] + y, c[2]));
+  function canPlace(p, x, y) {
+    for (const k of cellsAt(p, x, y)) {
+      if (!tset.has(k)) return 'out';
+      if (occ.has(k) && occ.get(k) !== p.i) return 'overlap';
+      if (hintCells && hintCells.has(k) && hintCells.get(k) !== p.type) return 'hint';
+    }
+    return 'ok';
+  }
+  return {
+    nRot: 4, orient,
+    sync(p) { p.oi = Core.orientIndexFor(kind, p.type, p.rot, p.flip); },
+    place(p) { cellsAt(p, p.x, p.y).forEach(k => occ.set(k, p.i)); },
+    unplace(p) { cellsAt(p, p.x, p.y).forEach(k => { if (occ.get(k) === p.i) occ.delete(k); }); },
+    findSpot(p, fx, fy) {
+      const rx = Math.round(fx), ry = Math.round(fy);
+      let best = null;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const x = rx + dx, y = ry + dy, d = Math.hypot(x - fx, y - fy);
+        if (d > 1.05) continue;
+        if (canPlace(p, x, y) === 'ok' && (!best || d < best.d)) best = { x, y, d };
+      }
+      return best;
+    },
+    reason: (p, fx, fy) => canPlace(p, Math.round(fx), Math.round(fy)),
+    // Next solution slot that is not filled yet, and the piece to move there.
+    hintMove() {
+      const slotKeys = solution.map(s => Core.orients(kind, s.type)[s.oi].cells.map(c => key(c[0] + s.x, c[1] + s.y, c[2])).sort().join('|'));
+      const pk = p => p.placed ? cellsAt(p, p.x, p.y).sort().join('|') : null;
+      const used = new Set();
+      const ok = solution.map((s, si) => {
+        const q = P.find(p => !used.has(p.i) && p.type === s.type && pk(p) === slotKeys[si]);
+        if (q) { used.add(q.i); return true; }
+        return false;
+      });
+      const si = ok.indexOf(false);
+      if (si < 0) return null;
+      const s = solution[si];
+      const cand = P.find(p => !used.has(p.i) && p.type === s.type && !p.placed) || P.find(p => !used.has(p.i) && p.type === s.type);
+      if (!cand) return null;
+      const sk = new Set(slotKeys[si].split('|')), o = Core.orients(kind, s.type)[s.oi];
+      return { cand, rot: o.rot, flip: o.flip, x: s.x, y: s.y, clear: P.filter(p => p !== cand && p.placed && cellsAt(p, p.x, p.y).some(k => sk.has(k))) };
+    },
+  };
+}
+
+// Free polygons for the tangram: pieces turn in 45-degree steps, like real tangram pieces.
+// A drop snaps one corner of the piece onto a nearby corner of the figure or of a placed piece,
+// and is kept only if the piece lies inside the figure without overlapping another piece.
+function polyGeo(cfg, P) {
+  const figPolys = cfg.solution.map(s => s.poly), SNAP = 0.75, anchors0 = [];
+  figPolys.flat().forEach(a => { if (!anchors0.some(b => Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6)) anchors0.push(a); });
+  const orient = p => Core.tanShape(p.type, p.rot, p.flip);
+  const polyOf = (p, x = p.x, y = p.y) => Core.movePts(orient(p).pts, x, y);
+  const othersOf = p => P.filter(q => q.placed && q !== p).map(q => polyOf(q));
+  return {
+    nRot: 8, orient, sync() {}, place() {}, unplace() {},
+    findSpot(p, fx, fy) {
+      const pts = orient(p).pts, others = othersOf(p), anchors = anchors0.concat(...others), cands = [];
+      for (const v of pts) {
+        const vx = v[0] + fx, vy = v[1] + fy;
+        for (const a of anchors) { const d = Math.hypot(a[0] - vx, a[1] - vy); if (d < SNAP) cands.push([d, fx + a[0] - vx, fy + a[1] - vy]); }
+      }
+      cands.sort((a, b) => a[0] - b[0]);
+      const tried = [];
+      for (const [d, x, y] of cands) {
+        if (tried.some(t => Math.abs(t[0] - x) < 1e-6 && Math.abs(t[1] - y) < 1e-6)) continue;
+        if (tried.push([x, y]) > 40) break;
+        if (Core.tanFit(Core.movePts(pts, x, y), figPolys, others) === 'ok') return { x, y, d };
+      }
+      return null;
+    },
+    reason: (p, fx, fy) => Core.tanFit(polyOf(p, fx, fy), figPolys, othersOf(p)),
+    hintMove() {
+      const used = new Set();
+      const ok = cfg.solution.map(s => {
+        const q = P.find(p => !used.has(p.i) && p.placed && p.type === s.type && Core.samePts(polyOf(p), s.poly));
+        if (q) used.add(q.i);
+        return !!q;
+      });
+      const si = ok.indexOf(false);
+      if (si < 0) return null;
+      const s = cfg.solution[si];
+      const cand = P.find(p => !used.has(p.i) && p.type === s.type && !p.placed) || P.find(p => !used.has(p.i) && p.type === s.type);
+      if (!cand) return null;
+      return { cand, rot: s.rot, flip: s.flip, x: s.x, y: s.y, clear: P.filter(p => p !== cand && p.placed && Core.interArea(polyOf(p), s.poly) > 0.02) };
+    },
+  };
+}
+
 function PlacePuzzle(stage, tools, cfg) {
-  const { kind, target, boardW, boardH, solution, hintCells, drawBoard, onWin, api } = cfg;
+  const { kind, boardW, boardH, drawBoard, onWin, api } = cfg;
   const ts = kind === 'tangram' ? 0.62 : 0.56;
   const SLOT = kind === 'tangram' ? 3.1 : 3.3;
-  const key = Core.key;
   const svg = svgEl('svg', { class: 'stage-svg', role: 'application', 'aria-label': '퍼즐 판' });
   const gTray = svgEl('g'), gFrame = svgEl('g'), gBoard = svgEl('g'), gGhost = svgEl('g', { class: 'ghost' }), gPieces = svgEl('g');
   svg.append(gTray, gFrame, gBoard, gGhost, gPieces);
   stage.append(svg);
-  const tset = new Set(target.map(c => key(...c)));
-  const occ = new Map();
   const P = cfg.pieces.map((p, i) => ({ ...p, i, placed: false, x: 0, y: 0, g: null }));
-  P.forEach(p => { p.oi = Core.orientIndexFor(kind, p.type, p.rot, p.flip); p.init = { rot: p.rot, flip: p.flip }; });
+  const geo = kind === 'tangram' ? polyGeo(cfg, P) : gridGeo(cfg, P);
+  P.forEach(p => { geo.sync(p); p.init = { rot: p.rot, flip: p.flip }; });
   let L = null, sel = -1, drag = null, done = false;
-  const orient = p => Core.orients(kind, p.type)[p.oi];
-  const cellsAt = (p, x, y) => orient(p).cells.map(c => key(c[0] + x, c[1] + y, c[2]));
+  const orient = p => geo.orient(p);
 
   function shapeMarkup(o, color, extra = '') {
     const dark = shade(color, -0.3);
@@ -929,26 +1042,8 @@ function PlacePuzzle(stage, tools, cfg) {
     P.forEach(posPiece);
   }
 
-  function canPlace(p, x, y) {
-    for (const k of cellsAt(p, x, y)) {
-      if (!tset.has(k)) return 'out';
-      if (occ.has(k) && occ.get(k) !== p.i) return 'overlap';
-      if (hintCells && hintCells.has(k) && hintCells.get(k) !== p.type) return 'hint';
-    }
-    return 'ok';
-  }
-  function place(p, x, y) { p.placed = true; p.x = x; p.y = y; cellsAt(p, x, y).forEach(k => occ.set(k, p.i)); posPiece(p); }
-  function unplace(p) { if (!p.placed) return; cellsAt(p, p.x, p.y).forEach(k => { if (occ.get(k) === p.i) occ.delete(k); }); p.placed = false; }
-  function findSpot(p, fx, fy) {
-    const rx = Math.round(fx), ry = Math.round(fy);
-    let best = null;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      const x = rx + dx, y = ry + dy, d = Math.hypot(x - fx, y - fy);
-      if (d > 1.05) continue;
-      if (canPlace(p, x, y) === 'ok' && (!best || d < best.d)) best = { x, y, d };
-    }
-    return best;
-  }
+  function place(p, x, y) { p.placed = true; p.x = x; p.y = y; geo.place(p); posPiece(p); }
+  function unplace(p) { if (!p.placed) return; geo.unplace(p); p.placed = false; }
   function showGhost(p, spot) {
     gGhost.innerHTML = spot ? `<g transform="translate(${spot.x} ${spot.y})">${shapeMarkup(orient(p), p.color)}</g>` : '';
   }
@@ -959,8 +1054,8 @@ function PlacePuzzle(stage, tools, cfg) {
   function turn(p, rotDelta, flipToggle) {
     if (p.placed) { unplace(p); }
     if (flipToggle) p.flip ^= 1;
-    p.rot = (p.rot + rotDelta) % 4;
-    p.oi = Core.orientIndexFor(kind, p.type, p.rot, p.flip);
+    p.rot = (p.rot + rotDelta) % geo.nRot;
+    geo.sync(p);
     drawPiece(p); posPiece(p); select(p.i);
   }
 
@@ -989,7 +1084,7 @@ function PlacePuzzle(stage, tools, cfg) {
     const x = pt.x - drag.gx, y = pt.y - drag.gy;
     setXform(p, x, y, 1);
     drag.fx = x - L.bx; drag.fy = y - L.by;
-    drag.spot = findSpot(p, drag.fx, drag.fy);
+    drag.spot = geo.findSpot(p, drag.fx, drag.fy);
     showGhost(p, drag.spot);
   });
   function endDrag(e, cancel) {
@@ -1012,7 +1107,7 @@ function PlacePuzzle(stage, tools, cfg) {
     posPiece(p);
     const over = fx > -1 && fy > -1 && fx < boardW && fy < boardH;
     if (over) {
-      const why = canPlace(p, Math.round(fx), Math.round(fy));
+      const why = geo.reason(p, fx, fy);
       api.sound('bad');
       if (why === 'hint') api.say('색칠된 칸에는 같은 색 조각만 놓을 수 있어요', true);
       else if (why === 'overlap') api.say('다른 조각과 겹쳐요. 빈 곳을 찾아봐요', true);
@@ -1047,30 +1142,18 @@ function PlacePuzzle(stage, tools, cfg) {
   return {
     restart() {
       done = false; svg.classList.remove('won');
-      P.forEach(p => { unplace(p); p.rot = p.init.rot; p.flip = p.init.flip; p.oi = Core.orientIndexFor(kind, p.type, p.rot, p.flip); drawPiece(p); posPiece(p); });
+      P.forEach(p => { unplace(p); p.rot = p.init.rot; p.flip = p.init.flip; geo.sync(p); drawPiece(p); posPiece(p); });
       select(-1);
     },
     hint() {
       if (done) return false;
-      const slotKeys = solution.map(s => Core.orients(kind, s.type)[s.oi].cells.map(c => key(c[0] + s.x, c[1] + s.y, c[2])).sort().join('|'));
-      const pk = p => p.placed ? cellsAt(p, p.x, p.y).sort().join('|') : null;
-      const used = new Set();
-      const ok = solution.map((s, si) => {
-        const q = P.find(p => !used.has(p.i) && p.type === s.type && pk(p) === slotKeys[si]);
-        if (q) { used.add(q.i); return true; }
-        return false;
-      });
-      const si = ok.indexOf(false);
-      if (si < 0) return false;
-      const s = solution[si];
-      const cand = P.find(p => !used.has(p.i) && p.type === s.type && !p.placed) || P.find(p => !used.has(p.i) && p.type === s.type);
-      if (!cand) return false;
-      const sk = new Set(slotKeys[si].split('|'));
+      const m = geo.hintMove();
+      if (!m) return false;
+      const cand = m.cand;
       unplace(cand);
-      P.forEach(p => { if (p.placed && cellsAt(p, p.x, p.y).some(k => sk.has(k))) { unplace(p); posPiece(p); } });
-      const o = Core.orients(kind, s.type)[s.oi];
-      cand.rot = o.rot; cand.flip = o.flip; cand.oi = s.oi;
-      drawPiece(cand); gPieces.append(cand.g); place(cand, s.x, s.y);
+      m.clear.forEach(p => { unplace(p); posPiece(p); });
+      cand.rot = m.rot; cand.flip = m.flip; geo.sync(cand);
+      drawPiece(cand); gPieces.append(cand.g); place(cand, m.x, m.y);
       cand.g.classList.remove('flash'); void cand.g.getBBox(); cand.g.classList.add('flash');
       if (P.every(q => q.placed)) win();
       return true;
@@ -1087,6 +1170,7 @@ function PlacePuzzle(stage, tools, cfg) {
 // =====================================================================
 //  Game 1: 칠교 퍼즐 (tangram)
 // =====================================================================
+const TAN_U = Math.SQRT2; // a small triangle's short side
 const FIGURES = [
   { id: 'house', name: '굴뚝 집', polys: [[[0,4],[4,4],[2,2]],[[0,4],[4,4],[2,6]],[[0,4],[2,6],[0,6]],[[4,4],[4,6],[3,5]],[[2,6],[4,6],[3,5]],[[3,1],[4,2],[4,4],[3,3]],[[4,0],[5,1],[4,2],[3,1]]] },
   { id: 'rabbit', name: '토끼', polys: [[[0,7],[4,7],[2,5]],[[4,3],[4,7],[2,5]],[[3,2],[4,3],[3,4],[2,3]],[[3,0],[4,1],[4,3],[3,2]],[[2,1],[3,2],[2,3]],[[4,5],[4,7],[5,6]],[[0,5],[2,5],[0,7]]] },
@@ -1100,7 +1184,19 @@ const FIGURES = [
   { id: 'triangle', name: '큰 세모', polys: [[[4,0],[4,4],[2,2]],[[4,2],[4,0],[5,1]],[[5,1],[6,2],[5,3],[4,2]],[[4,4],[0,4],[2,2]],[[4,4],[4,2],[6,4]],[[7,3],[5,3],[6,2]],[[5,3],[7,3],[8,4],[6,4]]] },
   { id: 'parallelogram', name: '평행사변형', polys: [[[4,0],[4,4],[2,2]],[[4,0],[6,0],[4,2]],[[6,0],[7,1],[6,2],[5,1]],[[6,0],[8,0],[7,1]],[[5,1],[5,3],[4,4],[4,2]],[[5,3],[5,1],[6,2]],[[4,4],[0,4],[2,2]]] },
   { id: 'hexagon', name: '육각형', polys: [[[2,0],[2,4],[0,2]],[[4,0],[4,2],[2,0]],[[2,4],[2,0],[4,2]],[[4,2],[4,0],[5,1]],[[5,1],[6,2],[5,3],[4,2]],[[5,3],[3,3],[4,2]],[[5,3],[3,3],[2,4],[4,4]]] },
-];
+  // These need pieces turned 45 degrees: the square stands upright (□) and small triangles lie on their legs (◺).
+  // pieces: [type, turn in 45-degree steps, mirrored, x, y]; x and y are the piece box's top-left corner, times `unit`.
+  { id: 'rocket', name: '로켓', unit: TAN_U, pieces: [['M', 1, 0, 0, 0], ['L', 1, 0, 0, 1], ['L', 5, 0, 0, 1], ['S', 7, 0, -1, 2], ['S', 1, 0, 2, 2], ['Q', 1, 0, .5, 3], ['P', 3, 0, -.5, 4]] },
+  { id: 'person', name: '손 흔드는 사람', unit: TAN_U, pieces: [['Q', 1, 0, 1.5, 0], ['L', 1, 0, 1, 1], ['L', 5, 0, 1, 1], ['P', 1, 0, 0, 1], ['M', 3, 0, 3, 1], ['S', 3, 0, 1, 3], ['S', 5, 0, 2, 3]] },
+  { id: 'fox', name: '여우', unit: TAN_U, pieces: [['L', 1, 0, 0, 1], ['L', 5, 0, 0, 1], ['Q', 1, 0, 1, 0], ['S', 1, 0, 1, -1], ['M', 3, 0, 2, -.5], ['S', 5, 0, 1, 3], ['P', 3, 0, -1, 3]] },
+  { id: 'turtle', name: '거북이', unit: TAN_U, pieces: [['L', 7, 0, 0, 0], ['L', 1, 0, 2, 0], ['S', 3, 0, 0, 2], ['S', 5, 0, 3, 2], ['Q', 1, 0, 4, 2], ['P', 3, 0, 1, 2], ['M', 7, 0, -1, 1]] },
+  // Mixed: the roof triangle lies flat while the walls and chimney stand upright.
+  { id: 'house2', name: '처마 있는 집', unit: 1, pieces: [['L', 4, 0, 0, 0], ['P', 1, 0, 3 - TAN_U / 2, 1 - TAN_U * 1.5], ['L', 1, 0, 2 - TAN_U, 2], ['Q', 1, 0, 2, 2], ['S', 5, 0, 2 - TAN_U, 2], ['S', 5, 0, 2, 2 + TAN_U], ['M', 6, 0, 2 + TAN_U, 2 * TAN_U]] },
+].map(f => {
+  const polys = f.polys || f.pieces.map(([t, r, fl, x, y]) => Core.movePts(Core.tanShape(t, r, fl).pts, x * f.unit, y * f.unit));
+  const all = polys.flat(), mx = Math.min(...all.map(p => p[0])), my = Math.min(...all.map(p => p[1]));
+  return { id: f.id, name: f.name, polys: polys.map(p => p.map(([x, y]) => [x - mx, y - my])) };
+});
 const lastPick = {};
 function pickDifferent(list, tag) {
   const opts = list.length > 1 ? list.filter(x => x !== lastPick[tag]) : list;
@@ -1108,7 +1204,7 @@ function pickDifferent(list, tag) {
   lastPick[tag] = v;
   return v;
 }
-const ptsAttr = poly => poly.map(p => p.join(',')).join(' ');
+const ptsAttr = poly => poly.map(p => p.map(v => +v.toFixed(4)).join(',')).join(' ');
 
 registerGame({
   id: 'tangram', name: '칠교 퍼즐', color: '#ffe3dc',
@@ -1120,22 +1216,21 @@ registerGame({
   },
   start({ stage, tools, level, api }) {
     const fig = pickDifferent(FIGURES, 'tangram');
-    const sol = fig.polys.map(Core.matchTangramPoly);
+    const sol = fig.polys.map(Core.matchTanPoly);
     const xs = fig.polys.flat().map(p => p[0]), ys = fig.polys.flat().map(p => p[1]);
-    const target = [].concat(...fig.polys.map(Core.polyQuarters));
     const byType = {};
     sol.forEach(s => (byType[s.type] = byType[s.type] || []).push(s));
     const pieces = Core.TANGRAM_SET.map((t, i) => {
-      const s = byType[t].shift(), o = Core.orients('tangram', t)[s.oi];
-      let rot = o.rot, flip = o.flip;
-      if (level > 0) rot = rint(4);
+      const s = byType[t].shift();
+      let rot = s.rot, flip = s.flip;
+      if (level > 0) rot = rint(8);
       if (level === 2 && t === 'P') flip = rint(2);
       return { type: t, color: Core.TANGRAM_COLORS[i], rot, flip };
     });
     const lineIdx = level === 0 ? fig.polys.map((_, i) => i) : level === 1 ? Core.shuffle(fig.polys.map((_, i) => i)).slice(0, 3) : [];
-    api.say(`「${fig.name}」 모양을 만들어요! 조각을 끌어다 놓고, 톡 누르면 돌아가요`);
+    api.say(`「${fig.name}」 모양을 만들어요! 조각을 끌어다 놓고, 톡 누르면 45도씩 돌아가요`);
     return PlacePuzzle(stage, tools, {
-      kind: 'tangram', target, boardW: Math.max(...xs), boardH: Math.max(...ys), pieces, solution: sol, api,
+      kind: 'tangram', boardW: Math.max(...xs), boardH: Math.max(...ys), pieces, solution: sol, api,
       drawBoard(g) {
         g.innerHTML = fig.polys.map(p => `<polygon points="${ptsAttr(p)}" fill="#46526e" stroke="#46526e" stroke-width=".05" stroke-linejoin="round"/>`).join('')
           + lineIdx.map(i => `<polygon points="${ptsAttr(fig.polys[i])}" fill="none" stroke="#ffffff" stroke-opacity=".8" stroke-width=".06" stroke-linejoin="round"/>`).join('');
