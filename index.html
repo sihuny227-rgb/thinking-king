@@ -816,7 +816,7 @@ const DEFAULT_GIFTS = [
 // Each child keeps their own points, stickers, album, gifts and "same game" streak.
 // Settings and the gift list are shared. Names and emoji can be changed on the parent page.
 const KID_DEFAULTS = [
-  { id: 'k1', name: '지온', emoji: '🦁', color: '#cfe6ff' },
+  { id: 'k1', name: '지온', emoji: '🐰', color: '#cfe6ff' },
   { id: 'k2', name: '하온', emoji: '🐰', color: '#ffd9e6' },
 ];
 const GIFT_AT = 10; // stickers needed to open one gift box
@@ -837,7 +837,7 @@ function fixKid(k, d) {
 }
 function defaultState() {
   return {
-    v: 2, kids: KID_DEFAULTS.map(d => fixKid({}, d)),
+    v: 3, kids: KID_DEFAULTS.map(d => fixKid({}, d)),
     settings: { perSticker: 50, maxStreak: 2, sound: true },
     giftList: DEFAULT_GIFTS.map(g => ({ ...g })), updatedAt: 0,
   };
@@ -849,6 +849,8 @@ function migrate(s) {
   if (Array.isArray(s.giftList) && s.giftList.length) out.giftList = s.giftList;
   if (Array.isArray(s.kids) && s.kids.length) {
     out.kids = KID_DEFAULTS.map((kd, i) => fixKid(s.kids.find(k => k && k.id === kd.id) || s.kids[i] || {}, kd));
+    // v3: both children are rabbits. Only the old default lion changes; an emoji a parent picked stays.
+    if ((+s.v || 0) < 3 && out.kids[0].emoji === '🦁') out.kids[0].emoji = KID_DEFAULTS[0].emoji;
   } else {
     // Saved before there were two players: the old progress becomes the first child's.
     const old = {};
