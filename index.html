@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>사고력 왕</title>
-<meta name="claude:search" content="아이용 사고력 게임 모음이에요. 아이 두 명이 시작할 때 자기 이름을 골라 점수, 스티커, 선물을 따로 모아요. 칠교 퍼즐 29가지 그림, 펜토미노 모양 채우기와 그림 모양, 열쇠를 찾는 미로 찾기를 풀면 점수가 쌓이고, 스티커 10장이면 선물 상자를 열어요. 모눈종이 배경에 노란 학습지 틀과 참 잘했어요 도장이 있는 밝은 화면이에요. 탱그램, 펜토미노, 미로 게임, 스티커 보상판.">
+<meta name="claude:search" content="아이용 사고력 게임 모음이에요. 아이 두 명이 시작할 때 자기 이름을 골라 점수, 스티커, 선물을 따로 모아요. 칠교 퍼즐 29가지 그림, 펜토미노 모양 채우기와 그림 모양, 열쇠를 찾는 미로 찾기, 별과 동그라미 수 세모에서 규칙을 찾는 규칙 찾기, 같은 동물끼리 선을 잇는 동물 잇기를 풀면 점수가 쌓이고, 스티커 10장이면 선물 상자를 열어요. 모눈종이 배경에 노란 학습지 틀과 참 잘했어요 도장이 있는 밝은 화면이에요. 탱그램, 펜토미노, 미로 게임, 규칙 찾기, 선 잇기 퍼즐, 스티커 보상판.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -249,6 +249,47 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; margin: 0; text
   .maze-wrap { flex-direction: column; }
   .maze-wrap svg { width: 100%; height: auto; max-height: calc(100% - 210px); }
 }
+
+/* 규칙 찾기 (number triangles) */
+.rule-wrap { box-sizing: border-box; height: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 16px; padding: 14px 2px 6px; }
+.rule-ex {
+  box-sizing: border-box; flex: none;
+  position: relative; width: min(100%, 820px); background: #fff; border: 3px solid var(--ink); border-radius: 18px;
+  padding: 20px 14px 10px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+}
+.rule-tag {
+  position: absolute; top: -15px; left: 18px; background: #23b26d; color: #fff; font-family: var(--font-display);
+  border: 2.5px solid var(--ink); border-radius: 999px; padding: 1px 12px;
+}
+.rcard { margin: 0; display: grid; gap: 2px; justify-items: center; }
+.rcard svg { width: 100%; max-width: 180px; height: auto; display: block; }
+.rcard .cnt { font-family: var(--font-display); font-size: 1.05rem; display: flex; gap: 10px; }
+.rcard .cnt b { font-weight: 400; margin-right: 2px; }
+.rule-q { flex: none; display: flex; align-items: center; justify-content: center; gap: 20px; flex-wrap: wrap; }
+.rule-q .rcard { width: min(190px, 34vw); }
+.rule-q .rcard svg { max-width: none; }
+.keypad { display: grid; grid-template-columns: repeat(5, 56px); gap: 8px; }
+.keypad button {
+  height: 56px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; box-shadow: 0 4px 0 var(--ink);
+  font-family: var(--font-display); font-size: 1.7rem;
+}
+.keypad button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.keypad button.wrong { background: #ffe9e5; color: #c0392b; opacity: .6; }
+.keypad button.right { background: var(--leaf); color: #fff; }
+.keypad button:disabled { cursor: default; }
+@media (max-width: 560px) {
+  .rule-ex { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 18px 10px 8px; gap: 6px; }
+  .rule-ex .rcard svg { max-width: 128px; }
+  .rule-q { gap: 12px; }
+  .rule-q .rcard { width: min(150px, 42vw); }
+  .keypad { grid-template-columns: repeat(5, 48px); gap: 6px; }
+  .keypad button { height: 48px; font-size: 1.4rem; }
+}
+
+/* 동물 잇기 */
+.link-wrap { height: 100%; display: flex; align-items: center; justify-content: center; }
+.link-wrap svg { width: 100%; height: 100%; max-width: 620px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.link-wrap svg.won { animation: bounce .6s ease-in-out; }
 
 /* ---------- other screens ---------- */
 .page-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -782,10 +823,72 @@ const Core = (() => {
     return path.reverse();
   }
 
+  // ----- 규칙 찾기: the number on top comes from the shapes below by one hidden rule -----
+  // Every rule a child might try. Only some are asked for, but all of them are checked,
+  // so the four examples always rule out every rule except the real one.
+  function ruleList(kinds) {
+    const total = c => kinds.reduce((s, a) => s + c[a], 0);
+    const r = kinds.map(a => ({ id: a, kind: 'one', a, f: c => c[a] }));
+    r.push({ id: 'all', kind: 'all', f: total });
+    r.push({ id: 'max', kind: 'max', f: c => Math.max(...kinds.map(a => c[a])) });
+    r.push({ id: 'min', kind: 'min', f: c => Math.min(...kinds.map(a => c[a])) });
+    kinds.forEach((a, i) => kinds.slice(i + 1).forEach(b => {
+      r.push({ id: `diff-${a}-${b}`, kind: 'diff', a, b, f: c => Math.abs(c[a] - c[b]) });
+      if (kinds.length > 2) r.push({ id: `sum-${a}-${b}`, kind: 'sum', a, b, f: c => c[a] + c[b] });
+    }));
+    return r;
+  }
+  // 쉬움: count one shape or all of them. 보통: the difference (like the workbook) or all. 어려움: three shapes, add or compare two.
+  function ruleProblem(level, rnd = Math.random) {
+    const kinds = level < 2 ? ['star', 'dot'] : ['star', 'dot', 'tri'];
+    const rules = ruleList(kinds);
+    const pool = level === 0 ? rules.filter(r => r.kind === 'one' || r.kind === 'all')
+      : level === 1 ? rules.filter(r => r.kind === 'diff' || r.kind === 'all').concat(rules.filter(r => r.kind === 'diff'))
+      : rules.filter(r => r.kind === 'sum' || r.kind === 'diff');
+    const rule = pool[Math.floor(rnd() * pool.length)];
+    const most = level < 2 ? 6 : 4, maxTotal = level < 2 ? 8 : 9;
+    for (let tries = 0; tries < 5000; tries++) {
+      const sets = Array.from({ length: 5 }, () => { const c = {}; kinds.forEach(a => c[a] = 1 + Math.floor(rnd() * most)); return c; });
+      if (sets.some(c => kinds.reduce((s, a) => s + c[a], 0) > maxTotal)) continue;
+      const vals = sets.map(rule.f);
+      if (vals.some(v => v > 9) || new Set(vals.slice(0, 4)).size < 3) continue;
+      const ex = sets.slice(0, 4), q = sets[4];
+      if (rules.some(r => r !== rule && ex.every(c => r.f(c) === rule.f(c)))) continue;
+      if (ex.some(c => kinds.every(a => c[a] === q[a]))) continue;
+      return { kinds, rule, examples: ex.map(c => ({ c, v: rule.f(c) })), question: { c: q, v: rule.f(q) } };
+    }
+    return null;
+  }
+
+  // ----- 동물 잇기: one random line through every cell, cut into pieces whose two ends become an animal pair -----
+  function genLink(n, k, rnd = Math.random) {
+    const N = n * n;
+    const nb = c => { const x = c % n, y = (c / n) | 0, r = []; if (x) r.push(c - 1); if (x < n - 1) r.push(c + 1); if (y) r.push(c - n); if (y < n - 1) r.push(c + n); return r; };
+    for (let attempt = 0; attempt < 300; attempt++) {
+      // a zigzag through every cell, shuffled by "backbite" moves: it still visits every cell exactly once
+      let path = [];
+      for (let y = 0; y < n; y++) for (let i = 0; i < n; i++) path.push(y * n + (y % 2 ? n - 1 - i : i));
+      for (let it = 0; it < 40 * N; it++) {
+        if (rnd() < .5) path.reverse();
+        const cand = nb(path[0]).filter(c => c !== path[1]);
+        const j = path.indexOf(cand[Math.floor(rnd() * cand.length)]);
+        path = path.slice(0, j).reverse().concat(path.slice(j));
+      }
+      const len = Array(k).fill(3);
+      for (let r = N - 3 * k; r > 0; r--) len[Math.floor(rnd() * k)]++;
+      const segs = []; let at = 0;
+      for (const L of len) { segs.push(path.slice(at, at + L)); at += L; }
+      // two animals of a pair never sit side by side, or that pair would be too easy
+      if (segs.every(s => !nb(s[0]).includes(s[s.length - 1]))) return segs;
+    }
+    return null;
+  }
+
   return {
     rngFrom, shuffle, key, TANGRAM, TANGRAM_SET, TANGRAM_COLORS, PENTO, PENTO_COLORS,
     tanShape, movePts, polyArea, interArea, tanFit, samePts, matchTanPoly,
     orients, orientIndexFor, solveTiling, genFreeShape, genRect, hasHole, cellsBBox, genMaze, mazePath,
+    ruleList, ruleProblem, genLink,
   };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
@@ -794,7 +897,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 <script>
 // =====================================================================
 //  사고력 왕 — game hub, stickers and gifts
-//  To add a new game later: call registerGame({...}) like the three games
+//  To add a new game later: call registerGame({...}) like the five games
 //  below. Each game gets {stage, tools, level, api} and must call api.win()
 //  when the puzzle is solved. Points, stickers, gifts and the "no single
 //  game" rule are handled here for every game automatically.
@@ -1596,6 +1699,255 @@ registerGame({
         if (m) { const [dx, dy] = dirs[m]; if (!step(dx, dy)) bump(); return true; }
       },
       destroy() { clearTimeout(hintTimer); wrap.remove(); },
+    };
+  },
+});
+
+// =====================================================================
+//  Game 4: 규칙 찾기 (number triangles, like the workbook's 규칙 page)
+// =====================================================================
+const SHAPE_KO = { star: '별', dot: '동그라미', tri: '세모' };
+const SHAPE_COLOR = { star: '#3b97ff', dot: '#ff5a6e', tri: '#23b26d' };
+const SHAPE_GLYPH = { star: '★', dot: '●', tri: '▲' };
+// Korean "and" particle: 과 after a final consonant, 와 otherwise.
+const andJosa = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 ? '과' : '와'; };
+function ruleText(r) {
+  const A = SHAPE_KO[r.a], B = SHAPE_KO[r.b];
+  if (r.kind === 'one') return `${A}의 개수`;
+  if (r.kind === 'all') return '모양을 모두 센 개수';
+  if (r.kind === 'diff') return `${A}${andJosa(A)} ${B} 개수의 차이`;
+  return `${A}${andJosa(A)} ${B}${objJosa(B)} 더한 개수`;
+}
+const RULE_CLUE = { one: '한 가지 모양만 세어 봐요', all: '모양을 모두 세어 봐요', diff: '두 모양 중 어느 쪽이 몇 개 더 많은지 봐요', sum: '두 가지 모양을 골라 더해 봐요' };
+function shapeSVG(kind, x, y, r) {
+  const col = SHAPE_COLOR[kind];
+  if (kind === 'dot') return `<circle cx="${x}" cy="${y}" r="${r * .82}" fill="${col}"/>`;
+  if (kind === 'tri') return `<polygon points="${x},${y - r} ${x + r * .95},${y + r * .72} ${x - r * .95},${y + r * .72}" fill="${col}"/>`;
+  const p = [];
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .45 : r * 1.05; p.push(`${(x + rr * Math.cos(a)).toFixed(2)},${(y + rr * Math.sin(a)).toFixed(2)}`); }
+  return `<polygon points="${p.join(' ')}" fill="${col}"/>`;
+}
+// A number triangle on a 100×90 box: the number in the small top part, the shapes in the band below.
+function ruleCardInner(order, top) {
+  const rows = order.length <= 4 ? [order.length] : [Math.floor(order.length / 2), Math.ceil(order.length / 2)];
+  const ys = rows.length === 1 ? [62] : [52, 73];
+  let i = 0, shapes = '';
+  rows.forEach((cnt, ri) => {
+    const y = ys[ri], half = (y - 4) / 82 * 46 - 7, gap = cnt > 1 ? Math.min(12, half * 2 / (cnt - 1)) : 0;
+    for (let j = 0; j < cnt; j++) shapes += shapeSVG(order[i++], 50 + (j - (cnt - 1) / 2) * gap, y, 4.8);
+  });
+  const dots = [[50, 4], [4, 86], [96, 86], [33.2, 34], [66.8, 34]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.5" fill="#b9c2cf"/>`).join('');
+  return `<polygon points="50,4 4,86 96,86" fill="#fff" stroke="#f2a65a" stroke-width="2.4" stroke-linejoin="round"/>
+    <line x1="33.2" y1="34" x2="66.8" y2="34" stroke="#f2a65a" stroke-width="2.4"/>${dots}
+    <text class="top" x="50" y="29" font-size="17" text-anchor="middle" fill="#22304d" style="font-family:var(--font-display)">${top}</text>${shapes}`;
+}
+const countText = (kinds, c) => kinds.map(a => `${SHAPE_KO[a]} ${c[a]}개`).join(', ');
+const countHTML = (kinds, c) => kinds.map(a => `<span><b style="color:${SHAPE_COLOR[a]}">${SHAPE_GLYPH[a]}</b>${c[a]}</span>`).join('');
+
+registerGame({
+  id: 'rule', name: '규칙 찾기', color: '#fff3cf',
+  desc: '보기 그림에서 위의 수가 어떻게 정해지는지 규칙을 찾아, ?에 들어갈 수를 맞혀요.',
+  levels: [{ name: '쉬움', points: 5, note: '세어 보기' }, { name: '보통', points: 10, note: '개수 비교' }, { name: '어려움', points: 20, note: '모양 3가지' }],
+  icon() { return `<svg viewBox="0 0 100 90" aria-hidden="true">${ruleCardInner(['star', 'dot', 'star', 'dot', 'star'], '?')}</svg>`; },
+  start({ stage, tools, level, api }) {
+    const rnd = Core.rngFrom(Date.now() ^ rint(1e9));
+    const p = Core.ruleProblem(level, rnd);
+    const orderOf = c => Core.shuffle(p.kinds.flatMap(a => Array(c[a]).fill(a)), rnd);
+    let tries = 0, hints = 0, done = false;
+    tools.innerHTML = '';
+    api.say('보기 그림 4개에서 규칙을 찾아 ?에 들어갈 수를 골라요');
+    const wrap = document.createElement('div'); wrap.className = 'rule-wrap';
+    wrap.innerHTML = `
+      <section class="rule-ex" aria-label="보기"><span class="rule-tag">보기</span>
+        ${p.examples.map(e => `<figure class="rcard"><svg viewBox="0 0 100 90" role="img" aria-label="위의 수 ${e.v}. ${countText(p.kinds, e.c)}">${ruleCardInner(orderOf(e.c), e.v)}</svg>
+          <figcaption class="cnt" hidden>${countHTML(p.kinds, e.c)}</figcaption></figure>`).join('')}
+      </section>
+      <section class="rule-q">
+        <figure class="rcard big"><svg viewBox="0 0 100 90" role="img" aria-label="물음표. ${countText(p.kinds, p.question.c)}">${ruleCardInner(orderOf(p.question.c), '?')}</svg>
+          <figcaption class="cnt" hidden>${countHTML(p.kinds, p.question.c)}</figcaption></figure>
+        <div class="keypad" role="group" aria-label="답 고르기">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(d => `<button data-n="${d}">${d}</button>`).join('')}</div>
+      </section>`;
+    stage.append(wrap);
+    const qTop = wrap.querySelector('.rule-q .top');
+    const showCounts = sel => wrap.querySelectorAll(sel).forEach(f => { f.hidden = false; });
+    function answer(n) {
+      if (done) return;
+      const b = wrap.querySelector(`.keypad [data-n="${n}"]`);
+      if (!b || b.disabled) return;
+      if (n === p.question.v) {
+        done = true; b.classList.add('right'); qTop.textContent = n; qTop.setAttribute('fill', '#138a51');
+        api.sound('place'); api.say(`맞았어요! 위의 수는 「${ruleText(p.rule)}」예요`);
+        setTimeout(() => api.win({}), 800);
+        return;
+      }
+      tries++; b.classList.add('wrong'); b.disabled = true; api.sound('bad');
+      if (tries < 2) { api.say('아쉬워요! 보기 그림을 다시 살펴보고 한 번 더 골라요', true); return; }
+      // Two misses: show the answer and the rule. No points; a new problem is one tap away.
+      done = true; qTop.textContent = p.question.v; qTop.setAttribute('fill', '#e8453c');
+      showCounts('.cnt');
+      wrap.querySelectorAll('.keypad button').forEach(x => { x.disabled = true; });
+      api.say(`아쉬워요, 정답은 ${p.question.v}! 위의 수는 「${ruleText(p.rule)}」예요. 🎲 새 문제로 다시 도전해요`, true);
+    }
+    wrap.querySelector('.keypad').addEventListener('click', e => { const b = e.target.closest('button[data-n]'); if (b) answer(+b.dataset.n); });
+    return {
+      restart() { if (!done) api.say('보기 그림을 처음부터 다시 살펴봐요'); },
+      hint() {
+        if (done || hints >= 3) return false;
+        hints++;
+        if (hints === 1) { showCounts('.rule-ex .cnt'); api.say('힌트: 보기 그림마다 모양 수를 세어 아래에 적어 두었어요'); }
+        else if (hints === 2) api.say(`힌트: ${RULE_CLUE[p.rule.kind]}`);
+        else { showCounts('.rule-q .cnt'); api.say('힌트: ? 그림의 모양 수도 적어 두었어요'); }
+        return true;
+      },
+      key(k) { if (/^[0-9]$/.test(k)) { answer(+k); return true; } },
+      destroy() { wrap.remove(); },
+    };
+  },
+});
+
+// =====================================================================
+//  Game 5: 동물 잇기 (same animals joined by lines that never meet, no empty cell)
+// =====================================================================
+const LINK_ANIMALS = ['🐻', '🦌', '🐑', '🐊', '🐱', '🦊', '🐰', '🐢', '🐼', '🐸', '🐷', '🐵'];
+const LINK_COLORS = ['#ff6b57', '#3b97ff', '#23b26d', '#f5a623', '#8668f2'];
+
+registerGame({
+  id: 'link', name: '동물 잇기', color: '#ece6ff',
+  desc: '같은 동물끼리 선으로 이어요. 선끼리 만나면 안 되고, 빈칸이 남으면 안 돼요!',
+  levels: [{ name: '쉬움', points: 5, note: '4×4 · 3쌍' }, { name: '보통', points: 10, note: '5×5 · 3~4쌍' }, { name: '어려움', points: 20, note: '6×6 · 4~5쌍' }],
+  icon() {
+    const t = (x, y, a) => `<text x="${x}" y="${y + .22}" font-size=".62" text-anchor="middle" style="font-family:var(--emoji)">${a}</text>`;
+    return `<svg viewBox="-.1 -.1 3.2 3.2" aria-hidden="true"><rect x="0" y="0" width="3" height="3" fill="#fff" stroke="#22304d" stroke-width=".08"/>
+      <path d="M1 0V3M2 0V3M0 1H3M0 2H3" stroke="#5b7fd6" stroke-width=".03"/>
+      <polyline points=".5,.5 .5,2.5 2.5,2.5" fill="none" stroke="#ff6b57" stroke-width=".22" stroke-linecap="round" stroke-linejoin="round"/>
+      <polyline points="1.5,.5 2.5,.5 2.5,1.5 1.5,1.5" fill="none" stroke="#3b97ff" stroke-width=".22" stroke-linecap="round" stroke-linejoin="round"/>
+      ${t(.5, .5, '🐻')}${t(2.5, 2.5, '🐻')}${t(1.5, .5, '🐰')}${t(1.5, 1.5, '🐰')}</svg>`;
+  },
+  start({ stage, tools, level, api }) {
+    const rnd = Core.rngFrom(Date.now() ^ rint(1e9));
+    const n = [4, 5, 6][level], k = [3, 3 + Math.floor(rnd() * 2), 4 + Math.floor(rnd() * 2)][level];
+    const sol = Core.genLink(n, k, rnd);
+    const animals = Core.shuffle(LINK_ANIMALS, rnd).slice(0, k);
+    const ends = sol.map(s => [s[0], s[s.length - 1]]);
+    const endOf = new Map();
+    ends.forEach(([a, b], p) => { endOf.set(a, p); endOf.set(b, p); });
+    let paths = sol.map(() => []), active = -1, dragging = false, warned = false, done = false;
+    const START_MSG = '같은 동물끼리 선으로 이어요. 선끼리 만나면 안 되고, 빈칸이 남으면 안 돼요!';
+    tools.innerHTML = '';
+    api.say(START_MSG);
+
+    const wrap = document.createElement('div'); wrap.className = 'link-wrap';
+    const svg = svgEl('svg', { viewBox: `-0.2 -0.2 ${n + .4} ${n + .4}`, role: 'application', 'aria-label': '동물 잇기 판' });
+    wrap.append(svg); stage.append(wrap);
+    const xy = c => [c % n, (c / n) | 0];
+    const next = (a, b) => { const [ax, ay] = xy(a), [bx, by] = xy(b); return Math.abs(ax - bx) + Math.abs(ay - by) === 1; };
+    // a line is finished when it runs from one animal to its partner
+    const complete = p => { const ps = paths[p]; return ps.length > 1 && ps[ps.length - 1] !== ps[0] && endOf.get(ps[ps.length - 1]) === p; };
+    const covered = () => { const o = new Array(n * n).fill(false); paths.forEach(ps => ps.forEach(c => { o[c] = true; })); endOf.forEach((_, c) => { o[c] = true; }); return o; };
+
+    function draw() {
+      const owner = new Array(n * n).fill(-1);
+      paths.forEach((ps, p) => ps.forEach(c => { owner[c] = p; }));
+      let cells = '';
+      for (let c = 0; c < n * n; c++) {
+        const [x, y] = xy(c);
+        if (endOf.has(c)) cells += `<rect x="${x}" y="${y}" width="1" height="1" fill="#d6e8fb"/>`;
+        else if (owner[c] >= 0) cells += `<rect x="${x}" y="${y}" width="1" height="1" fill="${LINK_COLORS[owner[c]]}" fill-opacity=".2"/>`;
+      }
+      let grid = '';
+      for (let i = 0; i <= n; i++) grid += `M${i} 0V${n}M0 ${i}H${n}`;
+      const lines = paths.map((ps, p) => ps.length > 1
+        ? `<polyline points="${ps.map(c => { const [x, y] = xy(c); return `${x + .5},${y + .5}`; }).join(' ')}" fill="none" stroke="${LINK_COLORS[p]}" stroke-width=".28" stroke-linecap="round" stroke-linejoin="round"/>` : '').join('');
+      const head = active >= 0 && paths[active].length ? (() => { const [x, y] = xy(paths[active][paths[active].length - 1]); return `<circle cx="${x + .5}" cy="${y + .5}" r=".22" fill="${LINK_COLORS[active]}"/>`; })() : '';
+      const icons = ends.map((pair, p) => pair.map(c => {
+        const [x, y] = xy(c);
+        return `<circle cx="${x + .5}" cy="${y + .5}" r=".4" fill="#fff" stroke="${LINK_COLORS[p]}" stroke-width="${complete(p) ? .1 : .06}"/>
+          <text x="${x + .5}" y="${y + .72}" font-size=".58" text-anchor="middle" style="font-family:var(--emoji)">${animals[p]}</text>`;
+      }).join('')).join('');
+      svg.innerHTML = `<rect x="-.2" y="-.2" width="${n + .4}" height="${n + .4}" rx=".3" fill="#fff" stroke="#ffc93c" stroke-width=".16"/>
+        ${cells}<path d="${grid}" stroke="#5b7fd6" stroke-width=".035" fill="none"/>${lines}${head}${icons}`;
+    }
+    function block(msg) { if (!warned) { warned = true; api.sound('bad'); api.say(msg, true); } return false; }
+    // One step of the line being drawn, to a cell next to its end.
+    function stepTo(c) {
+      const ps = paths[active], end = ps[ps.length - 1];
+      if (c < 0 || c === end || !next(end, c)) return false;
+      if (ps.length > 1 && c === ps[ps.length - 2]) { ps.pop(); return true; }   // going back
+      if (complete(active)) return false;                                         // already at the partner
+      const at = ps.indexOf(c);
+      if (at >= 0) { ps.length = at + 1; return true; }                          // crossed itself: cut back
+      if (endOf.has(c)) {
+        if (endOf.get(c) !== active) return block('다른 동물 칸은 지나갈 수 없어요');
+        ps.push(c); api.sound('place'); api.say(`${animals[active]}끼리 이었어요!`); return true;
+      }
+      if (paths.some((q, p) => p !== active && q.includes(c))) return block('선끼리 만나면 안 돼요');
+      ps.push(c); api.sound('step'); return true;
+    }
+    function check(final) {
+      if (done || !paths.every((_, p) => complete(p))) return;
+      if (covered().every(Boolean)) {
+        done = true; active = -1; draw(); svg.classList.add('won');
+        api.say('모두 이었어요! 빈칸도 하나도 없어요 🎉');
+        setTimeout(() => api.win({}), 600);
+      } else if (final) { api.sound('bad'); api.say('빈칸이 남았어요! 모든 칸을 지나가도록 선을 바꿔 봐요', true); }
+    }
+    function cellAt(e) {
+      const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+      const q = pt.matrixTransform(svg.getScreenCTM().inverse()), x = Math.floor(q.x), y = Math.floor(q.y);
+      return x >= 0 && y >= 0 && x < n && y < n ? y * n + x : -1;
+    }
+    function begin(c) {
+      if (endOf.has(c)) { active = endOf.get(c); paths[active] = [c]; api.sound('pick'); return true; }
+      const p = paths.findIndex(ps => ps.includes(c));
+      if (p >= 0) { active = p; paths[p] = paths[p].slice(0, paths[p].indexOf(c) + 1); return true; }
+      api.say('동물을 누르고 끌어서 선을 그려요', true);
+      return false;
+    }
+    function follow(e) {
+      const t = cellAt(e);
+      if (t < 0 || active < 0) return;
+      for (let guard = 0; guard < 12; guard++) {
+        const ps = paths[active], h = ps[ps.length - 1];
+        if (h === t) break;
+        const [hx, hy] = xy(h), [tx, ty] = xy(t), dx = Math.sign(tx - hx), dy = Math.sign(ty - hy);
+        const byX = dx ? h + dx : -1, byY = dy ? h + dy * n : -1;
+        const [first, second] = Math.abs(tx - hx) >= Math.abs(ty - hy) ? [byX, byY] : [byY, byX];
+        if (stepTo(first) || stepTo(second)) continue;
+        break;
+      }
+      draw(); check(false);
+    }
+    svg.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (done) return;
+      const c = cellAt(e);
+      warned = false;
+      if (c < 0 || !begin(c)) return;
+      dragging = true;
+      try { svg.setPointerCapture(e.pointerId); } catch {}
+      draw();
+    });
+    svg.addEventListener('pointermove', e => { if (dragging) follow(e); });
+    const finish = () => { if (!dragging) return; dragging = false; active = -1; draw(); check(true); };
+    svg.addEventListener('pointerup', finish);
+    svg.addEventListener('pointercancel', finish);
+    draw();
+
+    return {
+      restart() { if (done) return; paths = sol.map(() => []); active = -1; draw(); api.say(START_MSG); },
+      hint() {
+        if (done) return false;
+        const same = (a, b) => a.length === b.length && (a.every((c, i) => c === b[i]) || a.every((c, i) => c === b[b.length - 1 - i]));
+        const p = sol.findIndex((s, i) => !same(paths[i], s));
+        if (p < 0) return false;
+        // draw this pair's line and cut back any line in its way
+        const cells = new Set(sol[p]);
+        paths = paths.map((q, i) => { if (i === p) return sol[p].slice(); const cut = q.findIndex(c => cells.has(c)); return cut < 0 ? q : q.slice(0, cut); });
+        draw(); api.say(`${animals[p]} 선을 그려 주었어요`);
+        check(true);
+        return true;
+      },
+      destroy() { wrap.remove(); },
     };
   },
 });
