@@ -323,7 +323,9 @@ input[type=text], input[type=number], select {
   font: inherit; font-size: 1rem; border: 2.5px solid var(--ink); border-radius: 10px; padding: 6px 10px; background: #fff; color: var(--ink);
   min-height: 42px;
 }
-input.emo-in { width: 4.2rem; text-align: center; font-family: var(--emoji); }
+input.emo-in { width: 4.2rem; text-align: center; font-family: var(--emoji); font-size: 1.4rem; padding: 2px 6px; }
+.row input.emo-in { width: 3rem; padding: 2px; font-size: 1.5rem; }
+.row .name { word-break: keep-all; }
 input.name-in { flex: 1; min-width: 10rem; }
 .switch { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; }
 .switch input { width: 22px; height: 22px; accent-color: var(--leaf); }
@@ -916,6 +918,17 @@ const DEFAULT_GIFTS = [
   ['g15', '🏀', '탱탱볼', 2], ['g16', '🧩', '미니 직소 퍼즐', 2], ['g17', '🔑', '귀여운 키링', 2], ['g18', '🟢', '슬라임', 2],
   ['g19', '👝', '새 필통', 3], ['g20', '🧱', '미니 블록 세트', 3], ['g21', '🖍️', '24색 색연필', 3], ['g22', '🚗', '미니카', 3],
 ].map(([id, emoji, name, tier]) => ({ id, emoji, name, tier, on: true }));
+// A picture for a gift a parent adds, from a word in its name. The first match wins, so a longer word
+// comes before a shorter word inside it (색연필 before 연필, 공룡 before 공).
+const GIFT_PICS = [
+  ['공룡', '🦖'], ['인형', '🧸'], ['곰', '🧸'], ['로봇', '🤖'], ['자동차', '🚗'], ['미니카', '🚗'], ['기차', '🚂'], ['비행기', '✈️'],
+  ['블록', '🧱'], ['레고', '🧱'], ['퍼즐', '🧩'], ['색연필', '🖍️'], ['크레파스', '🖍️'], ['크레용', '🖍️'], ['연필', '✏️'],
+  ['볼펜', '🖊️'], ['형광펜', '🖊️'], ['지우개', '🧼'], ['공책', '📒'], ['책갈피', '🔖'], ['책', '📚'], ['스티커', '⭐'],
+  ['물감', '🎨'], ['가방', '🎒'], ['필통', '👝'], ['풍선', '🎈'], ['사탕', '🍭'], ['젤리', '🍬'], ['초콜릿', '🍫'], ['과자', '🍪'],
+  ['아이스크림', '🍦'], ['머리핀', '🎀'], ['머리띠', '🎀'], ['리본', '🎀'], ['반지', '💍'], ['시계', '⌚'], ['키링', '🔑'],
+  ['슬라임', '🟢'], ['팽이', '🌀'], ['요요', '🪀'], ['비눗방울', '🫧'], ['공주', '👸'], ['탱탱볼', '🏀'], ['공', '⚽'],
+];
+const guessGiftPic = name => (GIFT_PICS.find(([w]) => String(name).includes(w)) || [])[1] || '';
 
 // Each child keeps their own points, stickers, album, gifts and "same game" streak.
 // Settings and the gift list are shared. Names and emoji can be changed on the parent page.
@@ -948,7 +961,7 @@ function fixKid(k, d) {
 }
 function defaultState() {
   return {
-    v: 4, kids: KID_DEFAULTS.map(d => fixKid({}, d)),
+    v: 5, kids: KID_DEFAULTS.map(d => fixKid({}, d)),
     settings: { perSticker: 50, maxStreak: 2, sound: true },
     giftList: DEFAULT_GIFTS.map(g => ({ ...g })), updatedAt: 0,
   };
@@ -969,6 +982,13 @@ function migrate(s) {
     const old = {};
     PROGRESS_KEYS.forEach(key => { if (s[key] !== undefined) old[key] = s[key]; });
     out.kids = KID_DEFAULTS.map((kd, i) => fixKid(i === 0 ? old : {}, kd));
+  }
+  // v5: gifts a parent added used to keep the 🎁 that filled the picture field. Give them a picture from their name
+  // (인형 → 🧸), in the gift list and in boxes already opened.
+  if ((+s.v || 0) < 5) {
+    const repic = g => { if (isObj(g) && (!g.emoji || g.emoji === '🎁') && guessGiftPic(g.name)) g.emoji = guessGiftPic(g.name); };
+    out.giftList.forEach(repic);
+    out.kids.forEach(k => k.gifts.forEach(repic));
   }
   return out;
 }
@@ -2303,7 +2323,7 @@ function renderParent() {
       <label class="switch"><input type="checkbox" data-deliver="${ki}:${gi}" ${g.delivered ? 'checked' : ''}>전달 완료</label></div>`).join('')
     : '<p class="empty">아직 열린 선물 상자가 없어요.</p>';
   $('#gift-list').innerHTML = state.giftList.map((g, i) => `
-    <div class="row"><span class="emo">${esc(g.emoji)}</span>
+    <div class="row"><input type="text" class="emo-in" data-gift-emoji="${i}" value="${esc(g.emoji)}" maxlength="4" aria-label="${esc(g.name)} 그림 문자">
       <span class="name">${esc(g.name)}</span>
       <select data-tier="${i}" aria-label="${esc(g.name)} 등급">${[1, 2, 3].map(t => `<option value="${t}" ${g.tier === t ? 'selected' : ''}>${TIERS[t].name}</option>`).join('')}</select>
       <label class="switch"><input type="checkbox" data-on="${i}" ${g.on ? 'checked' : ''}>나와요</label>
@@ -2393,13 +2413,26 @@ document.addEventListener('change', e => {
     const k = state.kids[+t.dataset.kidEmoji], v = t.value.trim().slice(0, 4);
     if (v) { k.emoji = v; save(); } renderParent();
   }
+  else if (t.dataset.giftEmoji != null) {
+    // a new picture also shows on boxes this gift already came out of
+    const g = state.giftList[+t.dataset.giftEmoji], v = t.value.trim().slice(0, 4);
+    if (g && v) { g.emoji = v; state.kids.forEach(k => k.gifts.forEach(o => { if (o.id === g.id) o.emoji = v; })); save(); }
+    renderParent();
+  }
 });
+// The picture field follows the gift name (인형 → 🧸) until the parent types a picture of their own.
+const newEmo = $('#new-emo');
+newEmo.dataset.auto = '1';
+newEmo.addEventListener('input', () => { newEmo.dataset.auto = newEmo.value.trim() ? '' : '1'; });
+$('#new-name').addEventListener('input', e => { if (newEmo.dataset.auto) newEmo.value = guessGiftPic(e.target.value) || '🎁'; });
 $('#gift-add').addEventListener('submit', e => {
   e.preventDefault();
   const name = $('#new-name').value.trim();
   if (!name) { $('#new-name').focus(); return; }
-  state.giftList.push({ id: 'c' + Date.now(), emoji: $('#new-emo').value.trim() || '🎁', name, tier: +$('#new-tier').value, on: true });
-  $('#new-name').value = ''; save(); renderParent(); toast(`‘${name}’을(를) 추가했어요`);
+  const emoji = newEmo.value.trim() || guessGiftPic(name) || '🎁';
+  state.giftList.push({ id: 'c' + Date.now(), emoji, name, tier: +$('#new-tier').value, on: true });
+  $('#new-name').value = ''; newEmo.value = '🎁'; newEmo.dataset.auto = '1';
+  save(); renderParent(); toast(`‘${name}’${objJosa(name)} 추가했어요`);
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#overlay').hidden && !$('#overlay .gift-stage')) { closeOverlay(); return; }
