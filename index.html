@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>사고력 왕</title>
-<meta name="claude:search" content="아이용 사고력 게임 모음이에요. 아이 두 명이 시작할 때 자기 이름을 골라 점수, 스티커, 선물을 따로 모아요. 칠교 퍼즐 29가지 그림, 펜토미노 모양 채우기와 그림 모양, 열쇠를 찾는 미로 찾기, 별과 동그라미 수 세모에서 규칙을 찾는 규칙 찾기, 같은 동물끼리 선을 잇는 동물 잇기를 풀면 점수가 쌓이고, 스티커 10장이면 선물 상자를 열어요. 모눈종이 배경에 노란 학습지 틀과 참 잘했어요 도장이 있는 밝은 화면이에요. 탱그램, 펜토미노, 미로 게임, 규칙 찾기, 선 잇기 퍼즐, 스티커 보상판.">
+<meta name="claude:search" content="아이용 사고력 게임 모음이에요. 아이 두 명이 시작할 때 자기 이름을 골라 점수, 스티커, 선물을 따로 모아요. 칠교 퍼즐 29가지 그림, 펜토미노 모양 채우기와 그림 모양, 열쇠를 찾는 미로 찾기, 별과 동그라미 수 세모에서 규칙을 찾는 규칙 찾기, 같은 동물끼리 선을 잇는 동물 잇기, 점판의 모양을 한 칸 밀어 그리는 요리조리 밀기, 쌓은 입체도형을 위·옆·아래에서 본 모양을 고르는 게임을 풀면 점수가 쌓이고, 스티커 10장이면 선물 상자를 열어요. 모눈종이 배경에 노란 학습지 틀과 참 잘했어요 도장이 있는 밝은 화면이에요. 탱그램, 펜토미노, 미로 게임, 규칙 찾기, 선 잇기 퍼즐, 도형 밀기, 입체도형 관찰, 스티커 보상판.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -290,6 +290,39 @@ h1, h2, h3 { font-family: var(--font-display); font-weight: 400; margin: 0; text
 .link-wrap { height: 100%; display: flex; align-items: center; justify-content: center; }
 .link-wrap svg { width: 100%; height: 100%; max-width: 620px; touch-action: none; user-select: none; -webkit-user-select: none; }
 .link-wrap svg.won { animation: bounce .6s ease-in-out; }
+
+/* 요리조리 밀기 */
+.push-wrap { height: 100%; display: flex; align-items: center; justify-content: center; }
+.push-wrap svg { width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+
+/* 위·옆·아래 */
+.view-wrap { box-sizing: border-box; height: 100%; display: flex; align-items: center; justify-content: center; gap: 20px; padding: 4px 2px; }
+.view-pic {
+  margin: 0; flex: 1 1 0; height: 100%; max-width: 440px; min-width: 0; min-height: 0;
+  display: flex; flex-direction: column; align-items: center; background: #fff; border: 3px solid var(--ink); border-radius: 18px; padding: 6px;
+  box-sizing: border-box;
+}
+.view-pic svg { flex: 1; width: 100%; min-height: 0; }
+.view-pic figcaption { font-size: .95rem; color: var(--ink-soft); padding-bottom: 4px; text-align: center; }
+.view-choices { flex: 0 1 auto; width: min(380px, 50%); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.view-choices button {
+  aspect-ratio: 1; padding: 8px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink);
+  display: grid; place-items: center; min-width: 0;
+}
+.view-choices button svg { width: 100%; height: 100%; display: block; }
+.view-choices button:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.view-choices button.wrong { background: #ffe9e5; opacity: .55; }
+.view-choices button.gone { opacity: .2; }
+.view-choices button.right { background: #e2f7ea; border-color: var(--leaf); box-shadow: 0 4px 0 var(--leaf); opacity: 1; }
+.view-choices button:disabled { cursor: default; }
+@media (orientation: portrait) {
+  .view-wrap { flex-direction: column; gap: 10px; }
+  .view-pic { width: 100%; max-width: none; }
+  .view-choices { width: min(100%, 620px); grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+}
+@media (orientation: portrait) and (max-width: 520px) {
+  .view-choices { width: min(100%, 330px); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
 /* ---------- other screens ---------- */
 .page-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -886,11 +919,177 @@ const Core = (() => {
     return null;
   }
 
+  // ---- 요리조리 밀기: a shape on a dot grid is pushed one cell, and the child draws where it went ----
+  // Outlines on dot coordinates (x right, y down). Each problem turns or flips one at random.
+  const PUSH_SHAPES = {
+    small: [
+      [[0, 0], [2, 0], [2, 1], [0, 1]], [[0, 0], [1, 0], [1, 1], [2, 1], [2, 2], [0, 2]], [[0, 0], [2, 2], [0, 2]],
+      [[1, 0], [2, 2], [0, 2]], [[1, 0], [3, 0], [2, 1], [0, 1]], [[1, 0], [2, 1], [2, 2], [0, 2], [0, 1]],
+      [[1, 0], [2, 0], [3, 2], [0, 2]], [[0, 0], [2, 1], [0, 2], [1, 1]], [[0, 2], [3, 0], [3, 2]],
+      [[0, 0], [1, 0], [1, 1], [3, 1], [3, 2], [0, 2]],
+    ],
+    big: [
+      [[0, 3], [1, 0], [2, 2], [3, 1], [4, 3]], [[0, 0], [2, 0], [3, 1], [2, 2], [0, 2], [1, 1]],
+      [[0, 0], [2, 0], [2, 1], [3, 1], [3, 2], [1, 2], [1, 1], [0, 1]], [[2, 0], [4, 2], [3, 2], [3, 3], [1, 3], [1, 2], [0, 2]],
+      [[1, 0], [2, 0], [2, 1], [3, 1], [3, 2], [2, 2], [2, 3], [1, 3], [1, 2], [0, 2], [0, 1], [1, 1]],
+      [[0, 1], [1, 0], [2, 1], [3, 0], [4, 1], [2, 3]], [[1, 0], [2, 2], [3, 2], [2, 3], [1, 3], [0, 2], [1, 2]],
+      [[1, 0], [3, 0], [2, 1], [3, 1], [1, 3], [1, 2], [0, 2]], [[0, 0], [1, 1], [0, 2], [2, 2], [4, 1], [2, 0]],
+      [[0, 0], [1, 1], [2, 0], [3, 1], [4, 0], [4, 2], [0, 2]], [[0, 0], [1, 0], [1, 1], [2, 1], [2, 2], [3, 2], [3, 3], [0, 3]],
+      [[1, 0], [3, 0], [4, 1], [3, 2], [1, 2], [0, 1]],
+    ],
+  };
+  const PUSH_DIRS = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] };
+  // pos[0] is the shape before any push, pos[i] after the i-th push (one cell each, in dirs[i - 1]).
+  function pushProblem(level, rnd = Math.random) {
+    const n = level === 0 ? 6 : 7, pool = level === 0 ? PUSH_SHAPES.small : PUSH_SHAPES.big, names = Object.keys(PUSH_DIRS);
+    for (let tries = 0; tries < 200; tries++) {
+      const t = Math.floor(rnd() * 8);
+      let pts = pool[Math.floor(rnd() * pool.length)].map(([x, y]) => {
+        let [a, b] = t & 1 ? [y, x] : [x, y];
+        if (t & 2) a = -a;
+        if (t & 4) b = -b;
+        return [a, b];
+      });
+      const mx = Math.min(...pts.map(p => p[0])), my = Math.min(...pts.map(p => p[1]));
+      pts = pts.map(([x, y]) => [x - mx, y - my]);
+      const w = Math.max(...pts.map(p => p[0])), h = Math.max(...pts.map(p => p[1]));
+      const dirs = [names[Math.floor(rnd() * 4)]];
+      if (level === 2) { const rest = names.filter(d => d !== dirs[0]); dirs.push(rest[Math.floor(rnd() * rest.length)]); }
+      const moves = [[0, 0]];
+      dirs.forEach(d => { const [px, py] = moves[moves.length - 1]; moves.push([px + PUSH_DIRS[d][0], py + PUSH_DIRS[d][1]]); });
+      const lo = k => Math.min(...moves.map(m => m[k])), hi = k => Math.max(...moves.map(m => m[k]));
+      const x0 = -lo(0), x1 = n - 1 - w - hi(0), y0 = -lo(1), y1 = n - 1 - h - hi(1);
+      if (x1 < x0 || y1 < y0) continue;
+      const ox = x0 + Math.floor(rnd() * (x1 - x0 + 1)), oy = y0 + Math.floor(rnd() * (y1 - y0 + 1));
+      return { n, dirs, pos: moves.map(([dx, dy]) => pts.map(([x, y]) => [x + ox + dx, y + oy + dy])) };
+    }
+    return null;
+  }
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const outlineSegs = pts => pts.map((p, i) => [p, pts[(i + 1) % pts.length]]);
+  // Edges broken into steps between neighbouring dots on the same line, so an edge drawn in two parts still matches.
+  function edgeKeys(segs) {
+    const out = new Set();
+    for (const [[x1, y1], [x2, y2]] of segs) {
+      const g = gcd(Math.abs(x2 - x1), Math.abs(y2 - y1));
+      if (!g) continue;
+      const sx = (x2 - x1) / g, sy = (y2 - y1) / g;
+      for (let i = 0; i < g; i++) {
+        const a = [x1 + sx * i, y1 + sy * i], b = [a[0] + sx, a[1] + sy];
+        const [p, q] = a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]) ? [a, b] : [b, a];
+        out.add(`${p[0]},${p[1]},${q[0]},${q[1]}`);
+      }
+    }
+    return out;
+  }
+  const sameKeys = (a, b) => a.size === b.size && [...a].every(k => b.has(k));
+  // How a wrong drawing differs: 'stay' (drawn where the shape was), 'place' (right shape, wrong spot) or 'shape'.
+  function pushMistake(got, want, before) {
+    const norm = s => {
+      const v = [...s].map(k => k.split(',').map(Number));
+      const mx = Math.min(...v.map(a => a[0])), my = Math.min(...v.map(a => Math.min(a[1], a[3])));
+      return new Set(v.map(a => `${a[0] - mx},${a[1] - my},${a[2] - mx},${a[3] - my}`));
+    };
+    if (!got.size || !sameKeys(norm(got), norm(want))) return 'shape';
+    return sameKeys(got, before) ? 'stay' : 'place';
+  }
+
+  // ---- 위·옆·아래: solids stacked on one axis, seen from the top, the side and below ----
+  // foot: outline seen from above or below (square or circle); side: outline from the side; mark: what the tip adds from above.
+  const SOLIDS = {
+    box: { foot: 'sq', side: 'rect' },
+    cyl: { foot: 'ci', side: 'rect' },
+    cone: { foot: 'ci', side: 'tri', mark: 'dot', onTop: true },
+    pyr: { foot: 'sq', side: 'tri', mark: 'x', onTop: true },
+    ball: { foot: 'ci', side: 'circ', onTop: true },
+  };
+  // Three widths far enough apart that a smaller square always fits inside a bigger circle, so outlines never cross.
+  const VIEW_W = [1, 0.68, 0.42];
+  const covers = (a, b) => (SOLIDS[a.kind].foot === 'ci' && SOLIDS[b.kind].foot === 'sq' ? a.w >= b.w * Math.SQRT2 - 1e-9 : a.w >= b.w - 1e-9);
+  const byWidth = (a, b) => b.w - a.w || (a.shape < b.shape ? -1 : 1);
+  // t: solids from the bottom up, each { kind, w, h }.
+  function towerView(t, view) {
+    if (view === 'side') return { view, parts: t.map(p => ({ shape: SOLIDS[p.kind].side, w: p.w, h: p.kind === 'ball' ? p.w : p.h })) };
+    // from above, a solid hides what is below it and fits inside it; from below, the other way round
+    const seen = t.filter((p, i) => !t.some((q, j) => (view === 'top' ? j > i : j < i) && covers(q, p)));
+    const top = t[t.length - 1];
+    return {
+      view,
+      outlines: seen.map(p => ({ shape: SOLIDS[p.kind].foot, w: p.w })).sort(byWidth),
+      mark: view === 'top' && SOLIDS[top.kind].mark ? { shape: SOLIDS[top.kind].mark, w: top.w } : null,
+    };
+  }
+  const viewSig = v => (v.parts ? 'S' + v.parts.map(p => `${p.shape}${p.w}/${p.h.toFixed(2)}`).join('|')
+    : 'F' + v.outlines.map(o => o.shape + o.w).join('|') + (v.mark ? `+${v.mark.shape}${v.mark.w}` : ''));
+  const round2 = v => Math.round(v * 100) / 100;
+  function solidHeight(kind, w, rnd) {
+    if (kind === 'ball') return w;
+    if (SOLIDS[kind].onTop) return round2(0.5 + rnd() * 0.25);
+    if (kind === 'box' && w < 0.9 && rnd() < 0.4) return w; // a cube
+    return round2(0.32 + rnd() * 0.22);
+  }
+  function viewTower(level, rnd) {
+    const count = level === 0 ? 2 : level === 1 ? (rnd() < 0.55 ? 3 : 2) : 3;
+    const ws = shuffle(VIEW_W.slice(), rnd).slice(0, count);
+    if (level < 2) ws.sort((a, b) => b - a); // wider ones at the bottom
+    else if (ws.every((w, i) => !i || w < ws[i - 1])) return null; // hard: something wider sits on something narrower
+    return ws.map((w, i) => {
+      const kinds = i === count - 1 ? Object.keys(SOLIDS) : ['box', 'cyl'];
+      const kind = kinds[Math.floor(rnd() * kinds.length)];
+      return { kind, w, h: solidHeight(kind, w, rnd) };
+    });
+  }
+  // The right view and three wrong ones: another side's view, the solids seen as if made of glass, a tip mark
+  // added or lost, one solid swapped for another, or the stack turned upside down.
+  function viewOptions(t, view, rnd) {
+    const right = towerView(t, view), top = t[t.length - 1];
+    const groups = { look: [], glass: [], mark: [], kind: [], order: [] };
+    ({ top: ['bottom', 'side'], bottom: ['top', 'side'], side: ['top', 'bottom'] })[view].forEach(o => groups.look.push(towerView(t, o)));
+    if (view !== 'side') {
+      groups.glass.push({ view, outlines: t.map(p => ({ shape: SOLIDS[p.kind].foot, w: p.w })).sort(byWidth), mark: right.mark });
+      if (right.mark) groups.mark.push({ ...right, mark: null });
+      else if (view === 'bottom' && SOLIDS[top.kind].mark) groups.mark.push({ ...right, mark: { shape: SOLIDS[top.kind].mark, w: top.w } });
+      else if (view === 'top') groups.mark.push({ ...right, mark: { shape: 'dot', w: top.w } });
+    }
+    t.forEach((p, i) => {
+      const allowed = i === t.length - 1 ? Object.keys(SOLIDS) : ['box', 'cyl'];
+      allowed.filter(k => k !== p.kind).forEach(k => {
+        const h = k === 'ball' ? p.w : SOLIDS[k].onTop && !SOLIDS[p.kind].onTop ? 0.6 : p.kind === 'ball' ? 0.45 : p.h;
+        groups.kind.push(towerView(t.map((q, j) => (j === i ? { kind: k, w: q.w, h } : q)), view));
+      });
+    });
+    const rev = t.slice().reverse();
+    if (rev.slice(0, -1).every(p => !SOLIDS[p.kind].onTop)) groups.order.push(towerView(rev, view));
+    const seen = new Set([viewSig(right)]), picked = [];
+    const take = v => { const s = viewSig(v); if (seen.has(s)) return false; seen.add(s); picked.push(v); return true; };
+    for (const g of ['look', 'glass', 'mark', 'kind', 'order']) {
+      if (picked.length >= 3) break;
+      (g === 'look' ? groups[g] : shuffle(groups[g].slice(), rnd)).some(take);
+    }
+    shuffle(Object.values(groups).flat(), rnd).forEach(v => { if (picked.length < 3) take(v); });
+    if (picked.length < 3) return null;
+    const choices = shuffle([right, ...picked], rnd);
+    return { choices, answer: choices.indexOf(right) };
+  }
+  const VIEW_ASK = [['top', 'side'], ['top', 'side', 'bottom'], ['top', 'bottom', 'side', 'bottom', 'top']];
+  function viewProblem(level, rnd = Math.random) {
+    for (let tries = 0; tries < 300; tries++) {
+      const t = viewTower(level, rnd);
+      if (!t) continue;
+      const asks = VIEW_ASK[level], view = asks[Math.floor(rnd() * asks.length)];
+      const opts = viewOptions(t, view, rnd);
+      if (opts) return { tower: t, view, ...opts };
+    }
+    return null;
+  }
+
   return {
     rngFrom, shuffle, key, TANGRAM, TANGRAM_SET, TANGRAM_COLORS, PENTO, PENTO_COLORS,
     tanShape, movePts, polyArea, interArea, tanFit, samePts, matchTanPoly,
     orients, orientIndexFor, solveTiling, genFreeShape, genRect, hasHole, cellsBBox, genMaze, mazePath,
     ruleList, ruleProblem, genLink,
+    PUSH_SHAPES, PUSH_DIRS, pushProblem, outlineSegs, edgeKeys, sameKeys, pushMistake,
+    SOLIDS, covers, towerView, viewSig, viewProblem,
   };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
@@ -899,7 +1098,7 @@ if (typeof module !== 'undefined') module.exports = Core;
 <script>
 // =====================================================================
 //  사고력 왕 — game hub, stickers and gifts
-//  To add a new game later: call registerGame({...}) like the five games
+//  To add a new game later: call registerGame({...}) like the seven games
 //  below. Each game gets {stage, tools, level, api} and must call api.win()
 //  when the puzzle is solved. Points, stickers, gifts and the "no single
 //  game" rule are handled here for every game automatically.
@@ -1567,6 +1766,7 @@ const MAZE_THEMES = [
 ];
 // Korean object particle: 을 after a final consonant, 를 otherwise.
 const objJosa = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c < 11172 && c % 28 ? '을' : '를'; };
+const topicJosa = w => (objJosa(w) === '을' ? '은' : '는');
 
 registerGame({
   id: 'maze', name: '미로 찾기', color: '#e2f7ea',
@@ -1973,6 +2173,328 @@ registerGame({
 });
 
 // =====================================================================
+//  Game 6: 요리조리 밀기 (a hedgehog pushes a shape one cell; draw where it went)
+// =====================================================================
+const PUSH_KO = { right: '오른쪽으로', left: '왼쪽으로', up: '위로', down: '아래로' };
+// The hedgehog emoji looks left; turn it to face the way it pushes.
+const HOG_TURN = { left: '', right: 'scale(-1 1)', up: 'rotate(90)', down: 'rotate(-90)' };
+// The hedgehog stands against the back of the shape: the side it pushes from.
+function hogSVG(pts, dir) {
+  const [dx, dy] = Core.PUSH_DIRS[dir];
+  const back = Math.min(...pts.map(([x, y]) => x * dx + y * dy));
+  const side = pts.filter(([x, y]) => x * dx + y * dy === back);
+  const cx = side.reduce((s, p) => s + p[0], 0) / side.length - dx * .55, cy = side.reduce((s, p) => s + p[1], 0) / side.length - dy * .55;
+  return `<g transform="translate(${cx} ${cy}) ${HOG_TURN[dir]}"><text y=".29" font-size=".82" text-anchor="middle" style="font-family:var(--emoji)">🦔</text></g>`;
+}
+const polyPts = pts => pts.map(p => p.join(',')).join(' ');
+
+registerGame({
+  id: 'push', name: '요리조리 밀기', color: '#ffe8f2',
+  desc: '뾰족이가 모양을 한 칸 밀어요. 밀고 난 모양을 점을 이어 똑같이 그려요.',
+  levels: [{ name: '쉬움', points: 5, note: '작은 모양' }, { name: '보통', points: 10, note: '큰 모양' }, { name: '어려움', points: 20, note: '두 번 밀기' }],
+  icon() {
+    let dots = '';
+    for (let y = 0; y < 3; y++) for (let x = 0; x < 6; x++) dots += `<circle cx="${12 + x * 19}" cy="${14 + y * 22}" r="2.4" fill="#9aa7bd"/>`;
+    return `<svg viewBox="0 0 120 92" aria-hidden="true">${dots}
+      <polygon points="31,14 69,58 31,58" fill="#ffc2d4" stroke="#e8456b" stroke-width="2.5" stroke-linejoin="round"/>
+      <polygon points="50,14 88,58 50,58" fill="none" stroke="#22304d" stroke-width="2.5" stroke-dasharray="5 4" stroke-linejoin="round"/>
+      <g transform="translate(17 44) scale(-1 1)"><text y="8" font-size="22" text-anchor="middle" style="font-family:var(--emoji)">🦔</text></g>
+      <path d="M38 80H82M73 72L82 80L73 88" stroke="#3b97ff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  },
+  start({ stage, tools, level, api }) {
+    const rnd = Core.rngFrom(Date.now() ^ rint(1e9));
+    const P = Core.pushProblem(level, rnd), n = P.n, steps = P.dirs.length;
+    const S = n + 1, CAP = .95, GAP = 1.7; // panel size (dots plus a margin of one cell), caption band, gap with the arrow
+    let step = 0, path = [], wrong = false, done = false, hints = 0, hover = null, across = true, pressed = false;
+    const want = () => Core.edgeKeys(Core.outlineSegs(P.pos[step + 1]));
+    const dirWord = () => PUSH_KO[P.dirs[step]];
+
+    tools.innerHTML = '';
+    const bUndo = document.createElement('button');
+    bUndo.className = 'btn small'; bUndo.innerHTML = '<span class="ico">⬅️</span>한 칸 지우기';
+    bUndo.onclick = () => undo();
+    tools.append(bUndo);
+    api.say(steps === 1
+      ? `뾰족이가 모양을 ${dirWord()} 1칸 밀어요. 민 다음 모양을 빈 판에 점을 이어 그려요`
+      : `뾰족이가 모양을 두 번 밀어요. 먼저 ${dirWord()} 1칸! 민 다음 모양을 빈 판에 점을 이어 그려요`);
+
+    const wrap = document.createElement('div'); wrap.className = 'push-wrap';
+    const svg = svgEl('svg', { role: 'application', 'aria-label': '요리조리 밀기 점 판' });
+    wrap.append(svg); stage.append(wrap);
+
+    // The two panels go side by side, or one above the other with the first one smaller: it is only looked at.
+    const SMALL = .62, TOP_H = (S + CAP) * SMALL;
+    const drawAt = () => (across ? [S + GAP + 1, CAP + 1] : [1, TOP_H + GAP + CAP + 1]); // dot (0,0) of the drawing panel
+    const firstAt = () => (across ? 'translate(1 ' + (CAP + 1) + ')' : `translate(${(S - S * SMALL) / 2 + SMALL} ${(CAP + 1) * SMALL}) scale(${SMALL})`);
+    function chooseLayout() {
+      const W = wrap.clientWidth || 1, H = wrap.clientHeight || 1;
+      const a = Math.min(W / (2 * S + GAP), H / (S + CAP)), b = Math.min(W / S, H / (TOP_H + GAP + S + CAP));
+      across = a >= b;
+    }
+    let dots = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) dots += `<circle cx="${x}" cy="${y}" r=".09" fill="#9aa7bd"/>`;
+    const frame = cap => `<rect x="-1" y="-1" width="${S}" height="${S}" rx=".5" fill="#fff" stroke="#22304d" stroke-width=".08"/>
+      <text x="${(n - 1) / 2}" y="-1.28" font-size=".6" text-anchor="middle" fill="#22304d" style="font-family:var(--font-display)">${cap}</text>`;
+    const shapeSVG = pts => `<polygon points="${polyPts(pts)}" fill="#ffc2d4" stroke="#e8456b" stroke-width=".09" stroke-linejoin="round"/>`;
+    const ring = ([x, y]) => `<circle cx="${x}" cy="${y}" r=".27" fill="none" stroke="#23b26d" stroke-width=".09"/>`;
+
+    function draw() {
+      const before = P.pos[step], after = P.pos[step + 1];
+      const cap0 = step === 0 ? '처음 모양' : '1번 민 모양';
+      const cap1 = steps === 1 ? `${dirWord()} 1칸 민 다음` : `${step + 1}번째: ${dirWord()} 1칸`;
+      let b = frame(cap1);
+      if (hints >= 1 && !done) b += `<polygon points="${polyPts(before)}" fill="none" stroke="#e8456b" stroke-opacity=".5" stroke-width=".07" stroke-dasharray=".25 .18"/>`;
+      if (done) b += shapeSVG(after);
+      b += dots;
+      if (level === 0 || done) b += hogSVG(after, P.dirs[step]);
+      if (!done && hints >= 3) b += after.map(ring).join(''); else if (!done && hints >= 2) b += ring(after[0]);
+      if (path.length > 1) b += `<polyline points="${polyPts(path)}" fill="none" stroke="${wrong ? '#e8453c' : '#22304d'}" stroke-width=".13" stroke-linecap="round" stroke-linejoin="round"/>`;
+      if (path.length && !wrong && !done) {
+        const [ex, ey] = path[path.length - 1];
+        if (hover && (hover[0] !== ex || hover[1] !== ey)) b += `<line x1="${ex}" y1="${ey}" x2="${hover[0]}" y2="${hover[1]}" stroke="#3b97ff" stroke-width=".08" stroke-dasharray=".2 .14" stroke-linecap="round"/>`;
+        b += `<circle cx="${path[0][0]}" cy="${path[0][1]}" r=".2" fill="#fff" stroke="#22304d" stroke-width=".07"/><circle cx="${ex}" cy="${ey}" r=".17" fill="#3b97ff"/>`;
+      }
+      const [bx, by] = drawAt();
+      const arrow = across
+        ? `<path d="M${S + .25} ${CAP + S / 2}h${GAP - .5}m-.45 -.4l.45 .4l-.45 .4" stroke="#3b97ff" stroke-width=".14" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`
+        : `<path d="M${S / 2} ${TOP_H + .2}v${GAP - .4}m-.4 -.45l.4 .45l.4 -.45" stroke="#3b97ff" stroke-width=".14" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+      svg.setAttribute('viewBox', across ? `0 0 ${2 * S + GAP} ${S + CAP}` : `0 0 ${S} ${f3(TOP_H + GAP + S + CAP)}`);
+      svg.innerHTML = `<g transform="${firstAt()}">${frame(cap0)}${shapeSVG(before)}${dots}${hogSVG(before, P.dirs[step])}</g>
+        ${arrow}<g transform="translate(${f3(bx)} ${f3(by)})">${b}</g>`;
+    }
+    // the dot under the pointer, in the drawing panel
+    function dotAt(e) {
+      const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+      const q = pt.matrixTransform(svg.getScreenCTM().inverse()), [bx, by] = drawAt();
+      const x = Math.round(q.x - bx), y = Math.round(q.y - by);
+      return x >= 0 && y >= 0 && x < n && y < n && Math.hypot(q.x - bx - x, q.y - by - y) < .5 ? [x, y] : null;
+    }
+    const same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
+    function judge(closed) {
+      const got = Core.edgeKeys(path.slice(1).map((p, i) => [path[i], p]));
+      if (Core.sameKeys(got, want())) return success();
+      if (!closed) return;
+      wrong = true; api.sound('bad');
+      const kind = Core.pushMistake(got, want(), Core.edgeKeys(Core.outlineSegs(P.pos[step])));
+      api.say((kind === 'stay' ? `처음 자리에 그렸어요. ${dirWord()} 딱 1칸 옮겨서 그려요`
+        : kind === 'place' ? `모양은 똑같아요! 자리만 달라요. 처음 자리에서 ${dirWord()} 딱 1칸이에요`
+        : '모양이 달라졌어요. 밀기만 하면 모양도 방향도 그대로예요. 꼭짓점을 하나씩 세어 봐요') + ' (점을 누르면 새로 그려요)', true);
+    }
+    function success() {
+      if (step < steps - 1) {
+        step++; path = []; wrong = false; api.sound('star');
+        api.say(`잘했어요! 이번엔 뾰족이가 ${dirWord()} 1칸 밀어요. 또 그려 봐요`);
+        return;
+      }
+      done = true; path = []; api.sound('place');
+      api.say('딱 맞아요! 밀어도 모양과 방향은 그대로예요 🎉');
+      setTimeout(() => api.win({}), 700);
+    }
+    function addDot(d) {
+      const last = path[path.length - 1];
+      if (same(d, last)) return;
+      path.push(d); api.sound('step');
+      judge(path.length > 3 && same(d, path[0]));
+    }
+    function undo() {
+      if (done || !path.length) return;
+      wrong = false; path.pop();
+      if (path.length === 1) path = [];
+      draw();
+    }
+    svg.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (done) return;
+      const d = dotAt(e);
+      if (!d) return;
+      if (wrong) { wrong = false; path = []; }
+      pressed = true;
+      try { svg.setPointerCapture(e.pointerId); } catch {}
+      if (!path.length) { path = [d]; api.sound('tap'); } else addDot(d);
+      draw();
+    });
+    svg.addEventListener('pointermove', e => {
+      const d = dotAt(e);
+      if (!same(d, hover)) { hover = d; if (!done) draw(); }
+    });
+    // a drag from one dot to another draws a line too
+    svg.addEventListener('pointerup', e => {
+      if (!pressed) return;
+      pressed = false;
+      const d = dotAt(e);
+      if (d && path.length && !wrong && !done) addDot(d);
+      draw();
+    });
+    svg.addEventListener('pointerleave', () => { hover = null; if (!done) draw(); });
+    const ro = new ResizeObserver(() => { const was = across; chooseLayout(); if (was !== across) draw(); });
+    ro.observe(wrap);
+    chooseLayout(); draw();
+
+    return {
+      restart() { if (done) return; path = []; wrong = false; draw(); api.say(`빈 판에 ${dirWord()} 1칸 민 모양을 다시 그려요`); },
+      hint() {
+        if (done || hints >= 3) return false;
+        hints++;
+        api.say(hints === 1 ? `힌트: 처음 자리를 흐리게 보여 줄게요. 여기서 ${dirWord()} 1칸이에요`
+          : hints === 2 ? '힌트: 초록 동그라미 점에서 그리기 시작해 봐요' : '힌트: 꼭짓점이 될 점을 모두 초록으로 표시했어요');
+        draw();
+        return true;
+      },
+      key(k) { if (k === 'Backspace') { undo(); return true; } },
+      destroy() { ro.disconnect(); wrap.remove(); },
+    };
+  },
+});
+
+// =====================================================================
+//  Game 7: 위·옆·아래 (stacked solids seen from the top, the side and below)
+// =====================================================================
+const VIEW_KO = { top: '위', side: '옆', bottom: '아래' };
+const SOLID_KO = { box: '상자', cyl: '원기둥', cone: '원뿔', pyr: '사각뿔', ball: '공' };
+const VIEW_COLORS = ['#ff8f7d', '#5aa9ff', '#ffc93c', '#5cc98a', '#a58bff'];
+// A picture seen from the front and a little above. The boxes are turned so two of their sides show.
+const VIEW_YAW = 0.56, VIEW_UP = 0.94, VIEW_FLAT = 0.34;
+const f3 = v => +v.toFixed(3);
+function viewPt(x, y, z) {
+  const rx = x * Math.cos(VIEW_YAW) - z * Math.sin(VIEW_YAW), rz = x * Math.sin(VIEW_YAW) + z * Math.cos(VIEW_YAW);
+  return [f3(rx), f3(-y * VIEW_UP - rz * VIEW_FLAT), rz];
+}
+function solidSVG(p, y0, id) {
+  const r = p.w / 2, y1 = y0 + p.h, col = p.color, ry = f3(r * VIEW_FLAT);
+  const Yb = f3(-y0 * VIEW_UP), Yt = f3(-y1 * VIEW_UP);
+  const ink = 'stroke="#22304d" stroke-width=".018" stroke-linejoin="round"';
+  const grad = `<defs><linearGradient id="${id}"><stop offset="0" stop-color="${shade(col, .35)}"/><stop offset=".55" stop-color="${col}"/><stop offset="1" stop-color="${shade(col, -.25)}"/></linearGradient></defs>`;
+  if (p.kind === 'cyl') return `${grad}<path d="M${-r} ${Yt}V${Yb}A${r} ${ry} 0 0 0 ${r} ${Yb}V${Yt}A${r} ${ry} 0 0 1 ${-r} ${Yt}Z" fill="url(#${id})" ${ink}/>
+    <ellipse cx="0" cy="${Yt}" rx="${r}" ry="${ry}" fill="${shade(col, .45)}" ${ink}/>`;
+  if (p.kind === 'cone') return `${grad}<path d="M${-r} ${Yb}A${r} ${ry} 0 0 0 ${r} ${Yb}L0 ${Yt}Z" fill="url(#${id})" ${ink}/>`;
+  if (p.kind === 'ball') return `<defs><radialGradient id="${id}" cx=".36" cy=".32" r=".75"><stop offset="0" stop-color="${shade(col, .6)}"/><stop offset=".6" stop-color="${col}"/><stop offset="1" stop-color="${shade(col, -.3)}"/></radialGradient></defs>
+    <circle cx="0" cy="${f3(-(y0 + r) * VIEW_UP)}" r="${r}" fill="url(#${id})" ${ink}/>`;
+  const sq = [[-r, -r], [r, -r], [r, r], [-r, r]];
+  const B = sq.map(([x, z]) => viewPt(x, y0, z)), T = sq.map(([x, z]) => viewPt(x, y1, z)), A = viewPt(0, y1, 0);
+  const face = (pts, midX) => `<polygon points="${pts.map(q => `${q[0]},${q[1]}`).join(' ')}" fill="${midX < 0 ? shade(col, .12) : shade(col, -.18)}" ${ink}/>`;
+  let out = '';
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4, midX = (B[i][0] + B[j][0]) / 2, midZ = (B[i][2] + B[j][2]) / 2;
+    if (p.kind === 'box') { if (midZ < 0) out += face([B[i], B[j], T[j], T[i]], midX); continue; }
+    // a pyramid side shows when its outward normal (out along the side, up by the slope) points toward us
+    const ux = (sq[i][0] + sq[j][0]) / (2 * r), uz = (sq[i][1] + sq[j][1]) / (2 * r);
+    const nz = (ux * Math.sin(VIEW_YAW) + uz * Math.cos(VIEW_YAW)) * p.h;
+    if (r * VIEW_FLAT - nz * VIEW_UP > 0) out += face([B[i], B[j], A], midX);
+  }
+  return p.kind === 'box' ? out + `<polygon points="${T.map(q => `${q[0]},${q[1]}`).join(' ')}" fill="${shade(col, .45)}" ${ink}/>` : out;
+}
+// The stack with an eye and an arrow on the side it is looked at from.
+function towerPicture(t, view, uid) {
+  let y = 0, body = '';
+  t.forEach((p, i) => { body += solidSVG(p, y, `${uid}s${i}`); y += p.h; });
+  const top = -y * VIEW_UP - .2, bottom = .3, mid = (top + bottom) / 2;
+  // room around the stack, wider on the side the eye is on
+  const L = view === 'side' ? 1.6 : .85, R = .85, U = view === 'top' ? .9 : .15, D = view === 'bottom' ? .9 : .12;
+  const blue = 'stroke="#3b97ff" stroke-width=".07" fill="none" stroke-linecap="round" stroke-linejoin="round"';
+  const eye = (x, yy) => `<text x="${x}" y="${f3(yy + .14)}" font-size=".42" text-anchor="middle" style="font-family:var(--emoji)">👀</text>`;
+  const look = view === 'top' ? eye(0, top - .62) + `<path d="M0 ${f3(top - .4)}V${f3(top - .06)}M-.12 ${f3(top - .18)}L0 ${f3(top - .06)}L.12 ${f3(top - .18)}" ${blue}/>`
+    : view === 'bottom' ? eye(0, bottom + .62) + `<path d="M0 ${f3(bottom + .4)}V${f3(bottom + .06)}M-.12 ${f3(bottom + .18)}L0 ${f3(bottom + .06)}L.12 ${f3(bottom + .18)}" ${blue}/>`
+    : eye(-1.32, mid) + `<path d="M-1.08 ${f3(mid)}H-.8M-.92 ${f3(mid - .12)}L-.8 ${f3(mid)}L-.92 ${f3(mid + .12)}" ${blue}/>`;
+  return `<svg viewBox="${-L} ${f3(top - U)} ${L + R} ${f3(bottom - top + U + D)}" aria-hidden="true">
+    <ellipse cx=".05" cy=".03" rx=".62" ry=".16" fill="#22304d" opacity=".08"/>${body}${look}</svg>`;
+}
+// A line drawing of one view, centred in a box `h` tall and 1.25 wide.
+function viewDrawing(v) {
+  const ink = 'stroke="#22304d" stroke-width=".028" stroke-linejoin="round"';
+  let s = '';
+  if (v.parts) {
+    let y = 0;
+    v.parts.forEach(p => {
+      const r = p.w / 2;
+      if (p.shape === 'rect') s += `<rect x="${-r}" y="${f3(-(y + p.h))}" width="${p.w}" height="${p.h}" fill="#fff" ${ink}/>`;
+      else if (p.shape === 'tri') s += `<polygon points="${-r},${f3(-y)} ${r},${f3(-y)} 0,${f3(-(y + p.h))}" fill="#fff" ${ink}/>`;
+      else s += `<circle cx="0" cy="${f3(-(y + r))}" r="${r}" fill="#fff" ${ink}/>`;
+      y += p.h;
+    });
+    return `<g transform="translate(0 ${f3(y / 2)})">${s}</g>`;
+  }
+  v.outlines.forEach(o => { const r = o.w / 2; s += o.shape === 'sq' ? `<rect x="${-r}" y="${-r}" width="${o.w}" height="${o.w}" fill="#fff" ${ink}/>` : `<circle r="${r}" fill="#fff" ${ink}/>`; });
+  if (v.mark && v.mark.shape === 'dot') s += '<circle r=".04" fill="#22304d"/>';
+  if (v.mark && v.mark.shape === 'x') { const r = v.mark.w / 2; s += `<path d="M${-r} ${-r}L${r} ${r}M${r} ${-r}L${-r} ${r}" fill="none" ${ink}/>`; }
+  return s;
+}
+const viewHeight = v => (v.parts ? v.parts.reduce((s, p) => s + p.h, 0) : 1);
+function viewWhy(t, view) {
+  if (view === 'side') return '옆에서 보면 상자와 원기둥은 네모, 원뿔과 사각뿔은 세모, 공은 동그라미로 보여요';
+  const v = Core.towerView(t, view), hidden = t.length - v.outlines.length, top = t[t.length - 1];
+  let s = view === 'top' ? '위에서 보면 도형들의 테두리가 겹쳐 보여요' : '아래에서 보면 바닥 쪽 테두리가 겹쳐 보여요';
+  if (hidden) s += `. 더 넓은 도형에 가려진 ${hidden}개는 안 보여요`;
+  if (v.mark) s += v.mark.shape === 'dot' ? '. 원뿔의 뾰족한 끝은 가운데 점으로 보여요' : '. 사각뿔의 모서리는 가운데로 모이는 선으로 보여요';
+  if (view === 'bottom' && Core.SOLIDS[top.kind].mark) s += `. ${SOLID_KO[top.kind]}의 뾰족한 끝은 아래에서 안 보여요`;
+  return s;
+}
+
+registerGame({
+  id: 'view', name: '위·옆·아래', color: '#dff5f3',
+  desc: '쌓아 놓은 입체도형을 위, 옆, 아래에서 보면 어떤 모양일지 골라요.',
+  levels: [{ name: '쉬움', points: 5, note: '2개 · 위와 옆' }, { name: '보통', points: 10, note: '2~3개 · 아래도' }, { name: '어려움', points: 20, note: '넓은 도형이 위에' }],
+  icon() { return towerPicture([{ kind: 'cyl', w: 1, h: .42, color: '#5aa9ff' }, { kind: 'cone', w: .68, h: .62, color: '#ffc93c' }], 'side', 'vicon'); },
+  start({ stage, tools, level, api }) {
+    const rnd = Core.rngFrom(Date.now() ^ rint(1e9));
+    const P = Core.viewProblem(level, rnd), colors = Core.shuffle(VIEW_COLORS, rnd);
+    const tower = P.tower.map((p, i) => ({ ...p, color: colors[i] }));
+    const where = VIEW_KO[P.view], why = viewWhy(P.tower, P.view);
+    let tries = 0, hints = 0, done = false;
+    tools.innerHTML = '';
+    api.say(`${where}에서 보면 어떤 모양일까요? 알맞은 그림을 골라요`);
+    const H = Math.max(1.25, ...P.choices.map(viewHeight).map(h => h + .2));
+    const wrap = document.createElement('div'); wrap.className = 'view-wrap';
+    wrap.innerHTML = `
+      <figure class="view-pic">${towerPicture(tower, P.view, 'v' + rint(1e9))}
+        <figcaption>아래부터 ${tower.map(p => SOLID_KO[p.kind]).join(' → ')}</figcaption></figure>
+      <div class="view-choices" role="group" aria-label="${where}에서 본 모양 고르기">
+        ${P.choices.map((v, i) => `<button data-i="${i}" aria-label="${i + 1}번 그림"><svg viewBox="-.625 ${f3(-H / 2)} 1.25 ${f3(H)}" aria-hidden="true">${viewDrawing(v)}</svg></button>`).join('')}
+      </div>`;
+    stage.append(wrap);
+    const buttons = [...wrap.querySelectorAll('.view-choices button')];
+    function pick(i) {
+      const b = buttons[i];
+      if (done || !b || b.disabled) return;
+      if (i === P.answer) {
+        done = true; b.classList.add('right'); api.sound('place');
+        api.say(`맞았어요! ${why}`);
+        setTimeout(() => api.win({}), 900);
+        return;
+      }
+      tries++; b.classList.add('wrong'); b.disabled = true; api.sound('bad');
+      if (tries < 2) { api.say(`아쉬워요! 👀 눈이 있는 ${where}쪽에서 본다고 생각하고 다시 골라요`, true); return; }
+      // Two misses: show the answer and why. No points; a new problem is one tap away.
+      done = true; buttons[P.answer].classList.add('right');
+      buttons.forEach(x => { x.disabled = true; });
+      api.say(`아쉬워요, 정답은 초록 그림이에요. ${why}. 🎲 새 문제로 다시 도전해요`, true);
+    }
+    wrap.querySelector('.view-choices').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) pick(+b.dataset.i); });
+    return {
+      restart() { if (!done) api.say(`${where}에서 보면 어떤 모양일지 다시 살펴봐요`); },
+      hint() {
+        if (done || hints >= 3) return false;
+        if (hints === 2) {
+          const gone = buttons.filter((b, i) => i !== P.answer && !b.disabled);
+          if (!gone.length) return false;
+          gone[Math.floor(rnd() * gone.length)].classList.add('gone');
+          gone.forEach(b => { if (b.classList.contains('gone')) b.disabled = true; });
+        }
+        hints++;
+        const v = Core.towerView(P.tower, P.view);
+        if (hints === 1) api.say(P.view === 'side' ? `힌트: 옆에서 보면 도형 ${tower.length}개가 위아래로 쌓여 보여요` : `힌트: ${where}에서 보면 테두리가 ${v.outlines.length}개 보여요`);
+        else if (hints === 2) api.say(P.view === 'side' ? '힌트: 상자와 원기둥은 네모, 원뿔과 사각뿔은 세모, 공은 동그라미로 보여요'
+          : P.view === 'top' ? '힌트: 위에 있는 도형이 아래 도형을 가려요. 더 넓은 아래 도형은 테두리가 보여요'
+          : '힌트: 아래에 있는 도형이 위 도형을 가려요. 더 넓은 위 도형은 테두리가 보여요');
+        else api.say('힌트: 틀린 그림 하나를 지웠어요');
+        return true;
+      },
+      key(k) { if (/^[1-4]$/.test(k)) { pick(+k - 1); return true; } },
+      destroy() { wrap.remove(); },
+    };
+  },
+});
+
+// =====================================================================
 //  App: screens, scoring, stickers, gifts
 // =====================================================================
 const App = { screen: 'who', kid: null, game: null, level: 0, inst: null, hints: 0 };
@@ -2167,7 +2689,7 @@ function showResult(pts, detail, fresh) {
       <div class="gauge-text">다음 스티커까지 <b>${per - k.gauge}점</b> · 스티커 판 ${Math.min(GIFT_AT, k.board.length)} / ${GIFT_AT}장</div>
     </div>
     ${ready ? `<div class="callout">🎁 스티커 ${GIFT_AT}장을 다 모았어요! 선물 상자를 열 수 있어요</div>` : ''}
-    ${rest ? `<p><b>${esc(g.name)}</b>은(는) ${state.settings.maxStreak}번 연속으로 했으니 잠깐 쉬어요. <b>${restNeedText(g.id)}</b>을 끝내면 다시 할 수 있어요!</p>` : ''}
+    ${rest ? `<p><b>${esc(g.name)}</b>${topicJosa(g.name)} ${state.settings.maxStreak}번 연속으로 했으니 잠깐 쉬어요. <b>${restNeedText(g.id)}</b>을 끝내면 다시 할 수 있어요!</p>` : ''}
     <div class="btns">
       ${ready ? '<button class="btn sun" data-act="gift"><span class="ico">🎁</span>선물 열기</button>' : ''}
       ${rest ? otherGameButtons(g.id) : '<button class="btn go" data-act="next"><span class="ico">🎲</span>다음 문제</button>'}
@@ -2182,7 +2704,7 @@ function showRest(id) {
   if (App.inst) { App.inst.destroy(); App.inst = null; }
   openOverlay(`
     <div style="font-size:72px; font-family:var(--emoji); line-height:1">😴</div>
-    <h2>${esc(g.name)}은(는) 잠깐 쉬는 중</h2>
+    <h2>${esc(g.name)}${topicJosa(g.name)} 잠깐 쉬는 중</h2>
     <p>같은 게임은 연속 ${state.settings.maxStreak}번까지 할 수 있어요.<br><b>${restNeedText(id)}</b> 더 끝내면 다시 깨어나요!</p>
     <div class="btns">${otherGameButtons(id)}<button class="btn" data-act="home"><span class="ico">🏠</span>홈으로</button></div>`);
 }
